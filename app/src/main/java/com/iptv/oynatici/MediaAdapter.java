@@ -3,10 +3,14 @@ package com.iptv.oynatici;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.ImageView;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.RecyclerView;
+
+import com.bumptech.glide.Glide;
+import com.bumptech.glide.load.engine.DiskCacheStrategy;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -58,6 +62,19 @@ public class MediaAdapter extends RecyclerView.Adapter<MediaAdapter.MediaViewHol
             holder.tvBadge.setTextColor(0xFFFBBF24);
         }
 
+        // Kanal logosu / Film & Dizi afişini Glide ile yükle
+        if (item.streamIcon != null && !item.streamIcon.trim().isEmpty()) {
+            Glide.with(holder.ivLogo.getContext())
+                    .load(item.streamIcon.trim())
+                    .diskCacheStrategy(DiskCacheStrategy.ALL)
+                    .placeholder(R.drawable.bg_logo_placeholder)
+                    .error(R.mipmap.ic_launcher_round)
+                    .centerCrop()
+                    .into(holder.ivLogo);
+        } else {
+            holder.ivLogo.setImageResource(R.mipmap.ic_launcher_round);
+        }
+
         StringBuilder meta = new StringBuilder();
         if (item.groupTitle != null && !item.groupTitle.isEmpty()) {
             meta.append(item.groupTitle);
@@ -89,6 +106,7 @@ public class MediaAdapter extends RecyclerView.Adapter<MediaAdapter.MediaViewHol
 
     static class MediaViewHolder extends RecyclerView.ViewHolder {
         final View accentBar;
+        final ImageView ivLogo;
         final TextView tvTitle;
         final TextView tvMeta;
         final TextView tvBadge;
@@ -96,6 +114,7 @@ public class MediaAdapter extends RecyclerView.Adapter<MediaAdapter.MediaViewHol
         MediaViewHolder(@NonNull View itemView) {
             super(itemView);
             accentBar = itemView.findViewById(R.id.accentBar);
+            ivLogo = itemView.findViewById(R.id.ivLogo);
             tvTitle = itemView.findViewById(R.id.tvTitle);
             tvMeta = itemView.findViewById(R.id.tvMeta);
             tvBadge = itemView.findViewById(R.id.tvBadge);

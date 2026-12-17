@@ -7,9 +7,9 @@
     android:layout_marginEnd="4dp"
     android:layout_marginTop="5dp"
     android:layout_marginBottom="5dp"
-    app:cardBackgroundColor="#161922"
-    app:cardCornerRadius="12dp"
-    app:cardElevation="2dp"
+    app:cardBackgroundColor="#151923"
+    app:cardCornerRadius="14dp"
+    app:cardElevation="3dp"
     android:foreground="?attr/selectableItemBackground">
 
     <LinearLayout
@@ -17,19 +17,29 @@
         android:layout_height="wrap_content"
         android:orientation="horizontal"
         android:gravity="center_vertical"
-        android:padding="12dp">
+        android:padding="10dp">
 
         <View
             android:id="@+id/accentBar"
-            android:layout_width="4dp"
-            android:layout_height="40dp"
-            android:background="#00E676"
-            android:layout_marginEnd="12dp" />
+            android:layout_width="3dp"
+            android:layout_height="52dp"
+            android:background="#10B981"
+            android:layout_marginEnd="10dp" />
+
+        <ImageView
+            android:id="@+id/ivLogo"
+            android:layout_width="56dp"
+            android:layout_height="56dp"
+            android:background="@drawable/bg_logo_placeholder"
+            android:padding="2dp"
+            android:scaleType="centerCrop"
+            android:contentDescription="Logo" />
 
         <LinearLayout
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
+            android:layout_marginStart="12dp"
             android:orientation="vertical">
 
             <TextView
@@ -63,9 +73,9 @@
             android:paddingEnd="8dp"
             android:paddingTop="4dp"
             android:paddingBottom="4dp"
-            android:text="OYNAT"
-            android:textColor="#38BDF8"
-            android:textSize="11sp"
+            android:text="CANLI"
+            android:textColor="#10B981"
+            android:textSize="10sp"
             android:textStyle="bold" />
 
     </LinearLayout>
