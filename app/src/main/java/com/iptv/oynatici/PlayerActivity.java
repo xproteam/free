@@ -240,7 +240,7 @@ public class PlayerActivity extends AppCompatActivity {
 
         DefaultLoadControl loadControl = new DefaultLoadControl.Builder()
                 .setBufferDurationsMs(25_000, 90_000, 3_500, 6_000)
-                .setBackBufferMs(10_000, true)
+                .setBackBuffer(10_000, true)
                 .setPrioritizeTimeOverSizeThresholds(true)
                 .build();
 
