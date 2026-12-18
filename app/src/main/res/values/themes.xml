@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Uygulama her zaman koyu tema kullanır; açık sistem temasında okunmaz metin sorunu olmaz. -->
+    <style name="AppTheme" parent="Theme.AppCompat.NoActionBar">
+        <item name="android:windowBackground">#070A10</item>
+        <item name="android:statusBarColor">#070A10</item>
+        <item name="android:navigationBarColor">#070A10</item>
+        <item name="colorAccent">#10B981</item>
+        <item name="colorPrimary">#0EA5E9</item>
+        <item name="colorPrimaryDark">#070A10</item>
+        <item name="android:textColorPrimary">#F8FAFC</item>
+        <item name="android:textColorSecondary">#94A3B8</item>
+    </style>
+
+    <style name="PlayerTheme" parent="Theme.AppCompat.NoActionBar">
+        <item name="android:windowBackground">#000000</item>
+        <item name="android:statusBarColor">#00000000</item>
+        <item name="android:navigationBarColor">#00000000</item>
+        <item name="android:windowFullscreen">true</item>
+    </style>
+</resources>

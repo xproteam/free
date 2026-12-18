@@ -7,8 +7,10 @@
     android:layout_marginEnd="4dp"
     android:layout_marginTop="5dp"
     android:layout_marginBottom="5dp"
-    app:cardBackgroundColor="#151923"
-    app:cardCornerRadius="14dp"
+    android:clickable="true"
+    android:focusable="true"
+    app:cardBackgroundColor="#121722"
+    app:cardCornerRadius="15dp"
     app:cardElevation="3dp"
     android:foreground="?attr/selectableItemBackground">
 
@@ -21,15 +23,15 @@
 
         <View
             android:id="@+id/accentBar"
-            android:layout_width="3dp"
-            android:layout_height="52dp"
+            android:layout_width="4dp"
+            android:layout_height="56dp"
             android:background="#10B981"
             android:layout_marginEnd="10dp" />
 
         <ImageView
             android:id="@+id/ivLogo"
-            android:layout_width="56dp"
-            android:layout_height="56dp"
+            android:layout_width="60dp"
+            android:layout_height="60dp"
             android:background="@drawable/bg_logo_placeholder"
             android:padding="2dp"
             android:scaleType="centerCrop"
@@ -69,14 +71,27 @@
             android:layout_height="wrap_content"
             android:layout_marginStart="8dp"
             android:background="@drawable/bg_badge"
-            android:paddingStart="8dp"
-            android:paddingEnd="8dp"
-            android:paddingTop="4dp"
-            android:paddingBottom="4dp"
+            android:paddingStart="9dp"
+            android:paddingEnd="9dp"
+            android:paddingTop="5dp"
+            android:paddingBottom="5dp"
             android:text="CANLI"
             android:textColor="#10B981"
             android:textSize="10sp"
             android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/tvFav"
+            android:layout_width="44dp"
+            android:layout_height="44dp"
+            android:gravity="center"
+            android:text="☆"
+            android:textColor="#64748B"
+            android:textSize="22sp"
+            android:clickable="true"
+            android:focusable="true"
+            android:contentDescription="Favori"
+            android:background="?attr/selectableItemBackgroundBorderless" />
 
     </LinearLayout>
 </androidx.cardview.widget.CardView>

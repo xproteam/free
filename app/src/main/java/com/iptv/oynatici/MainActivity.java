@@ -1,7 +1,8 @@
 package com.iptv.oynatici;
 
+import android.content.Context;
 import android.content.Intent;
-import android.content.SharedPreferences;
+import android.content.res.ColorStateList;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -9,6 +10,7 @@ import android.text.Editable;
 import android.text.TextWatcher;
 import android.util.Log;
 import android.view.View;
+import android.view.inputmethod.InputMethodManager;
 import android.widget.AdapterView;
 import android.widget.ArrayAdapter;
 import android.widget.Button;
@@ -19,41 +21,39 @@ import android.widget.Spinner;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
-public class MainActivity extends AppCompatActivity {
+public class MainActivity extends AppCompatActivity implements MediaAdapter.Listener {
 
     private static final String TAG = "MainActivity";
-    private static final String PREFS = "iptv_pro_prefs";
+    private static final long CACHE_MAX_AGE_MS = 12L * 60L * 60L * 1000L;
+    private static final long SEARCH_DEBOUNCE_MS = 250L;
 
-    private final ExecutorService ioExecutor = Executors.newSingleThreadExecutor();
+    private enum Tab {LIVE, VOD, SERIES, FAV}
+
+    private final ExecutorService io = Executors.newSingleThreadExecutor();
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
 
-    private Button btnToggleLogin;
-    private LinearLayout cardLogin;
-    private Button btnModeXtream;
-    private Button btnModeM3u;
-    private LinearLayout panelXtream;
-    private LinearLayout panelM3u;
-
-    private EditText etHost;
-    private EditText etUser;
-    private EditText etPass;
-    private EditText etM3uUrl;
-    private EditText etM3uRaw;
-    private Button btnLoad;
+    private TextView tvActiveSource;
+    private TextView tvXtreamSummary;
+    private TextView tvM3uSummary;
+    private Button btnRefresh;
+    private Button btnSources;
+    private LinearLayout layoutSources;
 
     private Button btnTabLive;
     private Button btnTabVod;
     private Button btnTabSeries;
+    private Button btnTabFav;
 
     private Spinner spCategory;
     private EditText etSearch;
@@ -65,44 +65,45 @@ public class MainActivity extends AppCompatActivity {
     private ArrayAdapter<CategoryOption> categoryAdapter;
     private final List<CategoryOption> currentCategories = new ArrayList<>();
 
-    private final List<MediaItem> liveItems = new ArrayList<>();
-    private final List<MediaItem> vodItems = new ArrayList<>();
-    private final List<MediaItem> seriesItems = new ArrayList<>();
+    private ContentBundle data = new ContentBundle();
+    private Account account;
+    private Favorites favorites;
 
-    private final List<CategoryOption> liveCats = new ArrayList<>();
-    private final List<CategoryOption> vodCats = new ArrayList<>();
-    private final List<CategoryOption> seriesCats = new ArrayList<>();
-
-    private boolean isM3uMode = false;
-    private MediaItem.Kind activeKind = MediaItem.Kind.LIVE;
+    private Tab activeTab = Tab.LIVE;
     private String selectedCategoryId = "";
+    private int loadToken = 0;
+    private boolean loading = false;
 
-    private String savedHost = "";
-    private String savedUser = "";
-    private String savedPass = "";
+    private final Runnable filterRunnable = this::applyFilters;
+
+    private final ActivityResultLauncher<Intent> loginLauncher = registerForActivityResult(
+            new ActivityResultContracts.StartActivityForResult(),
+            result -> {
+                if (result.getResultCode() == RESULT_OK) {
+                    onSourceChanged();
+                }
+            }
+    );
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_main);
 
-        btnToggleLogin = findViewById(R.id.btnToggleLogin);
-        cardLogin = findViewById(R.id.cardLogin);
-        btnModeXtream = findViewById(R.id.btnModeXtream);
-        btnModeM3u = findViewById(R.id.btnModeM3u);
-        panelXtream = findViewById(R.id.panelXtream);
-        panelM3u = findViewById(R.id.panelM3u);
+        tvActiveSource = findViewById(R.id.tvActiveSource);
+        tvXtreamSummary = findViewById(R.id.tvXtreamSummary);
+        tvM3uSummary = findViewById(R.id.tvM3uSummary);
+        btnRefresh = findViewById(R.id.btnRefresh);
+        btnSources = findViewById(R.id.btnSources);
+        layoutSources = findViewById(R.id.layoutSources);
 
-        etHost = findViewById(R.id.etHost);
-        etUser = findViewById(R.id.etUser);
-        etPass = findViewById(R.id.etPass);
-        etM3uUrl = findViewById(R.id.etM3uUrl);
-        etM3uRaw = findViewById(R.id.etM3uRaw);
-        btnLoad = findViewById(R.id.btnLoad);
+        LinearLayout cardXtream = findViewById(R.id.cardXtreamEntry);
+        LinearLayout cardM3u = findViewById(R.id.cardM3uEntry);
 
         btnTabLive = findViewById(R.id.btnTabLive);
         btnTabVod = findViewById(R.id.btnTabVod);
         btnTabSeries = findViewById(R.id.btnTabSeries);
+        btnTabFav = findViewById(R.id.btnTabFav);
 
         spCategory = findViewById(R.id.spCategory);
         etSearch = findViewById(R.id.etSearch);
@@ -110,63 +111,40 @@ public class MainActivity extends AppCompatActivity {
         progressBar = findViewById(R.id.progressBar);
         recyclerView = findViewById(R.id.recyclerView);
 
+        account = Account.load(this);
+        favorites = new Favorites(this, account.cacheKey());
+
         recyclerView.setLayoutManager(new LinearLayoutManager(this));
-        recyclerView.setHasFixedSize(true);
-        recyclerView.setItemViewCacheSize(24);
-        adapter = new MediaAdapter(this::handleItemClick);
+        recyclerView.setItemViewCacheSize(12);
+        adapter = new MediaAdapter(favorites, this);
         recyclerView.setAdapter(adapter);
 
         currentCategories.add(new CategoryOption("", "Tüm Kategoriler"));
-        categoryAdapter = new ArrayAdapter<>(this, android.R.layout.simple_spinner_item, currentCategories);
-        categoryAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        categoryAdapter = new ArrayAdapter<>(this, R.layout.spinner_item, currentCategories);
+        categoryAdapter.setDropDownViewResource(R.layout.spinner_dropdown_item);
         spCategory.setAdapter(categoryAdapter);
 
-        SharedPreferences sp = getSharedPreferences(PREFS, MODE_PRIVATE);
-        isM3uMode = sp.getBoolean("is_m3u_mode", false);
-        savedHost = sp.getString("host", "");
-        savedUser = sp.getString("user", "");
-        savedPass = sp.getString("pass", "");
-        String savedM3uUrl = sp.getString("m3u_url", "");
-        String savedM3uRaw = sp.getString("m3u_raw", "");
+        cardXtream.setOnClickListener(v ->
+                loginLauncher.launch(new Intent(this, XtreamLoginActivity.class)));
+        cardM3u.setOnClickListener(v ->
+                loginLauncher.launch(new Intent(this, M3uLoginActivity.class)));
 
-        etHost.setText(savedHost);
-        etUser.setText(savedUser);
-        etPass.setText(savedPass);
-        etM3uUrl.setText(savedM3uUrl);
-        etM3uRaw.setText(savedM3uRaw);
+        btnRefresh.setOnClickListener(v -> loadFromNetwork());
+        btnSources.setOnClickListener(v -> layoutSources.setVisibility(
+                layoutSources.getVisibility() == View.VISIBLE ? View.GONE : View.VISIBLE));
 
-        updateModeUi();
-        updateTabUi();
-
-        btnToggleLogin.setOnClickListener(v -> {
-            if (cardLogin.getVisibility() == View.VISIBLE) {
-                cardLogin.setVisibility(View.GONE);
-            } else {
-                cardLogin.setVisibility(View.VISIBLE);
-            }
-        });
-
-        btnModeXtream.setOnClickListener(v -> {
-            isM3uMode = false;
-            updateModeUi();
-        });
-
-        btnModeM3u.setOnClickListener(v -> {
-            isM3uMode = true;
-            updateModeUi();
-        });
-
-        btnTabLive.setOnClickListener(v -> switchKind(MediaItem.Kind.LIVE));
-        btnTabVod.setOnClickListener(v -> switchKind(MediaItem.Kind.VOD));
-        btnTabSeries.setOnClickListener(v -> switchKind(MediaItem.Kind.SERIES));
-
-        btnLoad.setOnClickListener(v -> startLoad());
+        btnTabLive.setOnClickListener(v -> switchTab(Tab.LIVE));
+        btnTabVod.setOnClickListener(v -> switchTab(Tab.VOD));
+        btnTabSeries.setOnClickListener(v -> switchTab(Tab.SERIES));
+        btnTabFav.setOnClickListener(v -> switchTab(Tab.FAV));
 
         spCategory.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
             @Override
             public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
-                if (position >= 0 && position < currentCategories.size()) {
-                    selectedCategoryId = currentCategories.get(position).id;
+                if (position < 0 || position >= currentCategories.size()) return;
+                String newId = currentCategories.get(position).id;
+                if (!newId.equals(selectedCategoryId)) {
+                    selectedCategoryId = newId;
                     applyFilters();
                 }
             }
@@ -183,210 +161,314 @@ public class MainActivity extends AppCompatActivity {
 
             @Override
             public void onTextChanged(CharSequence s, int start, int before, int count) {
-                applyFilters();
+                // Her tuşta değil, yazmayı bırakınca süz (büyük listelerde takılmayı önler)
+                mainHandler.removeCallbacks(filterRunnable);
+                mainHandler.postDelayed(filterRunnable, SEARCH_DEBOUNCE_MS);
             }
 
             @Override
             public void afterTextChanged(Editable s) {
             }
         });
+        etSearch.setOnEditorActionListener((v, actionId, event) -> {
+            InputMethodManager imm = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
+            if (imm != null) imm.hideSoftInputFromWindow(etSearch.getWindowToken(), 0);
+            mainHandler.removeCallbacks(filterRunnable);
+            applyFilters();
+            return true;
+        });
+
+        updateTabUi();
+        updateSummaries();
+
+        if (account.hasSource()) {
+            layoutSources.setVisibility(View.GONE);
+            loadInitial();
+        } else {
+            layoutSources.setVisibility(View.VISIBLE);
+            tvStatus.setText("Başlamak için Xtream API veya M3U / M3U8 kartına dokun.");
+        }
     }
 
-    private void updateModeUi() {
-        panelXtream.setVisibility(isM3uMode ? View.GONE : View.VISIBLE);
-        panelM3u.setVisibility(isM3uMode ? View.VISIBLE : View.GONE);
-        btnModeXtream.setBackgroundTintList(android.content.res.ColorStateList.valueOf(
-                !isM3uMode ? 0xFF0EA5E9 : 0xFF1E293B));
-        btnModeM3u.setBackgroundTintList(android.content.res.ColorStateList.valueOf(
-                isM3uMode ? 0xFF0EA5E9 : 0xFF1E293B));
+    // ---------------------------------------------------------------- kaynak ve yükleme
+
+    private void onSourceChanged() {
+        account = Account.load(this);
+        favorites = new Favorites(this, account.cacheKey());
+        adapter.setFavorites(favorites);
+        data = new ContentBundle();
+        rebuildCategorySpinner();
+        applyFilters();
+        updateSummaries();
+        layoutSources.setVisibility(View.GONE);
+        loadFromNetwork();
+    }
+
+    private void updateSummaries() {
+        tvXtreamSummary.setText(account.host.isEmpty() ? "Sunucu • Kullanıcı • Şifre" : account.host);
+        if (!account.m3uUrl.isEmpty()) {
+            tvM3uSummary.setText(account.m3uUrl);
+        } else if (account.hasRaw) {
+            tvM3uSummary.setText("Ham #EXTM3U kayıtlı");
+        } else {
+            tvM3uSummary.setText("URL veya #EXTM3U metni");
+        }
+        updateActiveSourceLabel();
+    }
+
+    private void updateActiveSourceLabel() {
+        String label;
+        if (account.isM3u()) {
+            label = "Aktif kaynak: M3U / M3U8";
+        } else if (account.isXtream()) {
+            label = "Aktif kaynak: Xtream API";
+        } else {
+            label = "Kaynak seçilmedi";
+        }
+        if (!data.accountInfo.isEmpty()) {
+            label += " • " + data.accountInfo;
+        }
+        tvActiveSource.setText(label);
+    }
+
+    /** Açılışta: önce önbellek (anında), eskiyse veya yoksa ağdan yenile. */
+    private void loadInitial() {
+        final int token = ++loadToken;
+        final Account acc = account;
+        setLoading(true, "Kayıtlı liste okunuyor...");
+        io.execute(() -> {
+            final ContentBundle cached = CacheStore.load(getApplicationContext(), acc.cacheKey());
+            mainHandler.post(() -> {
+                if (token != loadToken || isFinishing() || isDestroyed()) return;
+                if (cached != null && cached.total() > 0) {
+                    setLoading(false, null);
+                    applyBundle(cached);
+                    long age = System.currentTimeMillis() - cached.savedAt;
+                    if (age > CACHE_MAX_AGE_MS) {
+                        loadFromNetwork();
+                    }
+                } else {
+                    loadFromNetwork();
+                }
+            });
+        });
+    }
+
+    private void loadFromNetwork() {
+        if (!account.hasSource()) {
+            Toast.makeText(this, "Önce Xtream API veya M3U ekranından kaynak ekle.", Toast.LENGTH_SHORT).show();
+            layoutSources.setVisibility(View.VISIBLE);
+            return;
+        }
+        final int token = ++loadToken;
+        final Account acc = account;
+        final boolean hadData = data.total() > 0;
+        setLoading(true, acc.isXtream()
+                ? "Xtream listeleri yükleniyor (büyük listelerde 1 dakikayı bulabilir)..."
+                : "M3U listesi yükleniyor...");
+
+        io.execute(() -> {
+            try {
+                final ContentBundle bundle;
+                if (acc.isXtream()) {
+                    bundle = XtreamApi.loadAll(acc.host, acc.user, acc.pass);
+                } else if (acc.hasRaw) {
+                    bundle = XtreamApi.loadM3uFile(Account.rawFile(getApplicationContext()));
+                } else {
+                    bundle = XtreamApi.loadM3uUrl(acc.m3uUrl);
+                }
+                CacheStore.save(getApplicationContext(), acc.cacheKey(), bundle);
+                bundle.savedAt = System.currentTimeMillis();
+                mainHandler.post(() -> {
+                    if (token != loadToken || isFinishing() || isDestroyed()) return;
+                    setLoading(false, null);
+                    applyBundle(bundle);
+                    if (!bundle.warning.isEmpty()) {
+                        Toast.makeText(MainActivity.this, bundle.warning, Toast.LENGTH_LONG).show();
+                    }
+                });
+            } catch (final Throwable t) {
+                Log.e(TAG, "Yükleme hatası: " + t.getClass().getSimpleName());
+                final String msg = (t instanceof OutOfMemoryError)
+                        ? "Liste çok büyük, bellek yetersiz."
+                        : Http.friendly(t, acc.user, acc.pass);
+                mainHandler.post(() -> {
+                    if (token != loadToken || isFinishing() || isDestroyed()) return;
+                    setLoading(false, null);
+                    if (hadData) {
+                        Toast.makeText(MainActivity.this, "Yenilenemedi: " + msg, Toast.LENGTH_LONG).show();
+                        applyFilters();
+                    } else {
+                        tvStatus.setText("Hata: " + msg);
+                        layoutSources.setVisibility(View.VISIBLE);
+                    }
+                });
+            }
+        });
+    }
+
+    private void setLoading(boolean on, String message) {
+        loading = on;
+        btnRefresh.setEnabled(!on);
+        progressBar.setVisibility(on ? View.VISIBLE : View.GONE);
+        if (on && message != null) {
+            tvStatus.setText(message);
+        }
+    }
+
+    private void applyBundle(ContentBundle bundle) {
+        data = bundle;
+        updateActiveSourceLabel();
+        rebuildCategorySpinner();
+        applyFilters();
+    }
+
+    // ---------------------------------------------------------------- sekmeler ve süzme
+
+    private void switchTab(Tab tab) {
+        activeTab = tab;
+        updateTabUi();
+        rebuildCategorySpinner();
+        applyFilters();
     }
 
     private void updateTabUi() {
-        btnTabLive.setBackgroundTintList(android.content.res.ColorStateList.valueOf(
-                activeKind == MediaItem.Kind.LIVE ? 0xFF10B981 : 0xFF1E293B));
-        btnTabVod.setBackgroundTintList(android.content.res.ColorStateList.valueOf(
-                activeKind == MediaItem.Kind.VOD ? 0xFF0EA5E9 : 0xFF1E293B));
-        btnTabSeries.setBackgroundTintList(android.content.res.ColorStateList.valueOf(
-                activeKind == MediaItem.Kind.SERIES ? 0xFFF59E0B : 0xFF1E293B));
+        final int inactive = 0xFF161D2C;
+        btnTabLive.setBackgroundTintList(ColorStateList.valueOf(activeTab == Tab.LIVE ? 0xFF10B981 : inactive));
+        btnTabVod.setBackgroundTintList(ColorStateList.valueOf(activeTab == Tab.VOD ? 0xFF0EA5E9 : inactive));
+        btnTabSeries.setBackgroundTintList(ColorStateList.valueOf(activeTab == Tab.SERIES ? 0xFFF59E0B : inactive));
+        btnTabFav.setBackgroundTintList(ColorStateList.valueOf(activeTab == Tab.FAV ? 0xFFCA8A04 : inactive));
     }
 
-    private void switchKind(MediaItem.Kind kind) {
-        activeKind = kind;
-        updateTabUi();
-        rebuildCategorySpinnerForActiveKind();
-        applyFilters();
-    }
-
-    private void rebuildCategorySpinnerForActiveKind() {
+    private void rebuildCategorySpinner() {
         currentCategories.clear();
         currentCategories.add(new CategoryOption("", "Tüm Kategoriler"));
-
-        List<CategoryOption> sourceCats;
-        if (activeKind == MediaItem.Kind.LIVE) {
-            sourceCats = liveCats;
-        } else if (activeKind == MediaItem.Kind.VOD) {
-            sourceCats = vodCats;
-        } else {
-            sourceCats = seriesCats;
+        if (activeTab == Tab.LIVE) {
+            currentCategories.addAll(data.liveCategories);
+        } else if (activeTab == Tab.VOD) {
+            currentCategories.addAll(data.vodCategories);
+        } else if (activeTab == Tab.SERIES) {
+            currentCategories.addAll(data.seriesCategories);
         }
-
-        currentCategories.addAll(sourceCats);
-        categoryAdapter.notifyDataSetChanged();
-        spCategory.setSelection(0);
+        spCategory.setEnabled(activeTab != Tab.FAV);
         selectedCategoryId = "";
-    }
-
-    private void startLoad() {
-        SharedPreferences.Editor editor = getSharedPreferences(PREFS, MODE_PRIVATE).edit();
-        editor.putBoolean("is_m3u_mode", isM3uMode);
-
-        if (!isM3uMode) {
-            String host = XtreamStreamLoader.normalizeBaseHost(etHost.getText().toString());
-            String user = etUser.getText().toString().trim();
-            String pass = etPass.getText().toString().trim();
-
-            if (host.isEmpty() || user.isEmpty() || pass.isEmpty()) {
-                Toast.makeText(this, "Xtream için sunucu, kullanıcı adı ve şifre gir.", Toast.LENGTH_SHORT).show();
-                return;
-            }
-
-            savedHost = host;
-            savedUser = user;
-            savedPass = pass;
-            editor.putString("host", host).putString("user", user).putString("pass", pass).apply();
-
-            btnLoad.setEnabled(false);
-            progressBar.setVisibility(View.VISIBLE);
-            tvStatus.setText("Xtream Canlı TV, Film ve Dizi listeleri akış halinde yükleniyor...");
-
-            ioExecutor.execute(() -> {
-                try {
-                    XtreamStreamLoader.XtreamBundle bundle = XtreamStreamLoader.loadXtreamAll(host, user, pass);
-                    mainHandler.post(() -> {
-                        if (isFinishing() || isDestroyed()) return;
-                        btnLoad.setEnabled(true);
-                        progressBar.setVisibility(View.GONE);
-                        cardLogin.setVisibility(View.GONE);
-                        applyBundle(bundle);
-                    });
-                } catch (Throwable t) {
-                    Log.e(TAG, "Xtream yükleme hatası", t);
-                    mainHandler.post(() -> {
-                        if (isFinishing() || isDestroyed()) return;
-                        btnLoad.setEnabled(true);
-                        progressBar.setVisibility(View.GONE);
-                        tvStatus.setText("Hata: " + t.getMessage());
-                    });
-                }
-            });
-        } else {
-            String m3uUrl = etM3uUrl.getText().toString().trim();
-            String m3uRaw = etM3uRaw.getText().toString();
-            editor.putString("m3u_url", m3uUrl).putString("m3u_raw", m3uRaw).apply();
-
-            btnLoad.setEnabled(false);
-            progressBar.setVisibility(View.VISIBLE);
-            tvStatus.setText("M3U listesi işleniyor...");
-
-            ioExecutor.execute(() -> {
-                try {
-                    XtreamStreamLoader.XtreamBundle bundle = XtreamStreamLoader.loadM3u(m3uUrl, m3uRaw);
-                    mainHandler.post(() -> {
-                        if (isFinishing() || isDestroyed()) return;
-                        btnLoad.setEnabled(true);
-                        progressBar.setVisibility(View.GONE);
-                        cardLogin.setVisibility(View.GONE);
-                        applyBundle(bundle);
-                    });
-                } catch (Throwable t) {
-                    Log.e(TAG, "M3U yükleme hatası", t);
-                    mainHandler.post(() -> {
-                        if (isFinishing() || isDestroyed()) return;
-                        btnLoad.setEnabled(true);
-                        progressBar.setVisibility(View.GONE);
-                        tvStatus.setText("M3U Hatası: " + t.getMessage());
-                    });
-                }
-            });
-        }
-    }
-
-    private void applyBundle(XtreamStreamLoader.XtreamBundle bundle) {
-        liveItems.clear();
-        vodItems.clear();
-        seriesItems.clear();
-        liveCats.clear();
-        vodCats.clear();
-        seriesCats.clear();
-
-        liveItems.addAll(bundle.liveItems);
-        vodItems.addAll(bundle.vodItems);
-        seriesItems.addAll(bundle.seriesItems);
-
-        liveCats.addAll(bundle.liveCategories);
-        vodCats.addAll(bundle.vodCategories);
-        seriesCats.addAll(bundle.seriesCategories);
-
-        rebuildCategorySpinnerForActiveKind();
-        applyFilters();
+        categoryAdapter.notifyDataSetChanged();
+        spCategory.setSelection(0, false);
     }
 
     private void applyFilters() {
-        List<MediaItem> pool;
-        if (activeKind == MediaItem.Kind.LIVE) {
-            pool = liveItems;
-        } else if (activeKind == MediaItem.Kind.VOD) {
-            pool = vodItems;
+        List<StreamItem> filtered = new ArrayList<>();
+        String q = StreamItem.normalize(etSearch.getText().toString().trim());
+
+        if (activeTab == Tab.FAV) {
+            collectFavorites(data.liveItems, q, filtered);
+            collectFavorites(data.vodItems, q, filtered);
+            collectFavorites(data.seriesItems, q, filtered);
         } else {
-            pool = seriesItems;
-        }
-
-        String q = etSearch.getText().toString().trim().toLowerCase(Locale.ROOT);
-        List<MediaItem> filtered = new ArrayList<>();
-
-        for (MediaItem item : pool) {
-            boolean catOk = selectedCategoryId == null
-                    || selectedCategoryId.isEmpty()
-                    || selectedCategoryId.equals(item.groupOrCategoryId);
-            if (!catOk) continue;
-
-            boolean searchOk = q.isEmpty()
-                    || (item.name != null && item.name.toLowerCase(Locale.ROOT).contains(q));
-            if (searchOk) {
-                filtered.add(item);
+            List<StreamItem> pool = activeTab == Tab.LIVE ? data.liveItems
+                    : (activeTab == Tab.VOD ? data.vodItems : data.seriesItems);
+            boolean allCats = selectedCategoryId.isEmpty();
+            for (StreamItem item : pool) {
+                if (!allCats && !selectedCategoryId.equals(item.categoryId)) continue;
+                if (q.isEmpty() || item.searchKey.contains(q)) {
+                    filtered.add(item);
+                }
             }
         }
 
         adapter.setItems(filtered);
-        tvStatus.setText(
-                "Canlı: " + liveItems.size()
-                        + "  |  Film: " + vodItems.size()
-                        + "  |  Dizi: " + seriesItems.size()
-                        + "  —  Gösterilen: " + filtered.size()
-        );
+        recyclerView.scrollToPosition(0);
+
+        if (loading) return; // yükleme mesajını ezme
+
+        if (activeTab == Tab.FAV && filtered.isEmpty() && q.isEmpty()) {
+            tvStatus.setText("Henüz favori yok. Bir öğenin yıldızına dokunarak ekle.");
+            return;
+        }
+        StringBuilder st = new StringBuilder();
+        st.append("Canlı: ").append(data.liveItems.size())
+                .append("  |  Film: ").append(data.vodItems.size())
+                .append("  |  Dizi: ").append(data.seriesItems.size())
+                .append("  —  Gösterilen: ").append(filtered.size());
+        if (data.savedAt > 0) {
+            st.append("  •  ").append(formatAge(System.currentTimeMillis() - data.savedAt));
+        }
+        tvStatus.setText(st.toString());
     }
 
-    private void handleItemClick(MediaItem item) {
-        if (item.kind == MediaItem.Kind.SERIES && (item.directUrl == null || item.directUrl.isEmpty())) {
-            Toast.makeText(this, "Dizi seçildi: " + item.name + " (ID: " + item.id + ")", Toast.LENGTH_SHORT).show();
+    private void collectFavorites(List<StreamItem> pool, String q, List<StreamItem> out) {
+        for (StreamItem item : pool) {
+            if (!favorites.contains(item)) continue;
+            if (q.isEmpty() || item.searchKey.contains(q)) {
+                out.add(item);
+            }
+        }
+    }
+
+    private static String formatAge(long ms) {
+        long min = ms / 60000L;
+        if (min < 1) return "az önce güncellendi";
+        if (min < 60) return min + " dk önce güncellendi";
+        long h = min / 60;
+        if (h < 48) return h + " sa önce güncellendi";
+        return (h / 24) + " gün önce güncellendi";
+    }
+
+    // ---------------------------------------------------------------- liste olayları
+
+    @Override
+    public void onItemClick(StreamItem item) {
+        if (item.isSeriesContainer()) {
+            if (!account.isXtream()) {
+                Toast.makeText(this, "Bölüm listesi yalnızca Xtream kaynaklarında desteklenir.",
+                        Toast.LENGTH_SHORT).show();
+                return;
+            }
+            Intent i = new Intent(this, EpisodesActivity.class);
+            i.putExtra(EpisodesActivity.EXTRA_SERIES_ID, item.id);
+            i.putExtra(EpisodesActivity.EXTRA_NAME, item.name);
+            i.putExtra(EpisodesActivity.EXTRA_ICON, item.icon);
+            startActivity(i);
             return;
         }
 
-        String url = item.resolvePlayUrl(savedHost, savedUser, savedPass);
+        String url = item.resolvePlayUrl(account.host, account.user, account.pass);
         if (url.isEmpty()) {
-            Toast.makeText(this, "Oynatma URL'si oluşturulamadı.", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, "Oynatma adresi oluşturulamadı. Kaynak bilgilerini kontrol et.",
+                    Toast.LENGTH_SHORT).show();
             return;
         }
 
-        Intent intent = new Intent(this, PlayerActivity.class);
-        intent.putExtra(PlayerActivity.EXTRA_URL, url);
-        intent.putExtra(PlayerActivity.EXTRA_TITLE, item.name);
-        startActivity(intent);
+        // Kuyruk: canlıda aynı türdeki görünen kanallar (kanal değiştirme), filmde yalnızca kendisi
+        List<StreamItem> queue = new ArrayList<>();
+        int startIndex = 0;
+        if (item.kind == StreamItem.Kind.VOD) {
+            queue.add(item);
+        } else {
+            for (StreamItem s : adapter.getItems()) {
+                if (s.kind != item.kind || s.isSeriesContainer()) continue;
+                if (s == item) startIndex = queue.size();
+                queue.add(s);
+            }
+        }
+        PlaybackQueue.set(queue, startIndex);
+        startActivity(new Intent(this, PlayerActivity.class));
+    }
+
+    @Override
+    public void onFavoriteToggle(StreamItem item) {
+        boolean nowFav = favorites.toggle(item);
+        Toast.makeText(this, nowFav ? "Favorilere eklendi" : "Favorilerden çıkarıldı",
+                Toast.LENGTH_SHORT).show();
+        if (activeTab == Tab.FAV) {
+            applyFilters();
+        }
     }
 
     @Override
     protected void onDestroy() {
         super.onDestroy();
-        ioExecutor.shutdownNow();
+        mainHandler.removeCallbacksAndMessages(null);
+        io.shutdownNow();
     }
 }

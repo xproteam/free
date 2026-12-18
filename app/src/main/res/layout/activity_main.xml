@@ -4,9 +4,9 @@
     android:layout_height="match_parent"
     android:orientation="vertical"
     android:padding="12dp"
-    android:background="#090C10">
+    android:background="#070A10">
 
-    <!-- Üst Başlık ve Giriş Panelini Aç/Kapat -->
+    <!-- Üst Marka Barı -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -15,180 +15,132 @@
         android:paddingBottom="10dp">
 
         <ImageView
-            android:layout_width="34dp"
-            android:layout_height="34dp"
+            android:layout_width="38dp"
+            android:layout_height="38dp"
             android:src="@mipmap/ic_launcher_round"
-            android:contentDescription="Uygulama İkonu" />
+            android:contentDescription="Logo" />
 
-        <TextView
+        <LinearLayout
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:layout_marginStart="10dp"
-            android:text="IPTV OYNATICI PRO"
-            android:textColor="#F8FAFC"
-            android:textSize="18sp"
-            android:textStyle="bold" />
+            android:orientation="vertical">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="VELORA IPTV PRO"
+                android:textColor="#F8FAFC"
+                android:textSize="18sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/tvActiveSource"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Kaynak seçilmedi"
+                android:textColor="#38BDF8"
+                android:textSize="11sp"
+                android:maxLines="1"
+                android:ellipsize="end" />
+        </LinearLayout>
 
         <Button
-            android:id="@+id/btnToggleLogin"
+            android:id="@+id/btnSources"
             android:layout_width="wrap_content"
             android:layout_height="38dp"
-            android:text="Ayarlar"
+            android:minWidth="0dp"
+            android:text="Kaynak"
             android:textSize="12sp"
             android:backgroundTint="#1E293B"
             android:textColor="#38BDF8" />
+
+        <Button
+            android:id="@+id/btnRefresh"
+            android:layout_width="wrap_content"
+            android:layout_height="38dp"
+            android:minWidth="0dp"
+            android:layout_marginStart="6dp"
+            android:text="Yenile"
+            android:textSize="12sp"
+            android:backgroundTint="#1E293B"
+            android:textColor="#10B981" />
     </LinearLayout>
 
-    <!-- Açılır/Kapanır Giriş Kartı -->
+    <!-- Kaynak Kartları: Xtream API ve M3U/M3U8 -->
     <LinearLayout
-        android:id="@+id/cardLogin"
+        android:id="@+id/layoutSources"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:orientation="vertical"
-        android:background="@drawable/bg_card"
-        android:padding="12dp"
+        android:orientation="horizontal"
         android:layout_marginBottom="10dp">
 
         <LinearLayout
-            android:layout_width="match_parent"
+            android:id="@+id/cardXtreamEntry"
+            android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:orientation="horizontal">
-
-            <Button
-                android:id="@+id/btnModeXtream"
-                android:layout_width="0dp"
-                android:layout_height="40dp"
-                android:layout_weight="1"
-                android:text="Xtream API"
-                android:textSize="12sp"
-                android:backgroundTint="#0EA5E9"
-                android:textColor="#FFFFFF" />
-
-            <Button
-                android:id="@+id/btnModeM3u"
-                android:layout_width="0dp"
-                android:layout_height="40dp"
-                android:layout_weight="1"
-                android:layout_marginStart="8dp"
-                android:text="M3U / M3U8"
-                android:textSize="12sp"
-                android:backgroundTint="#1E293B"
-                android:textColor="#CBD5E1" />
-        </LinearLayout>
-
-        <!-- Xtream -->
-        <LinearLayout
-            android:id="@+id/panelXtream"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
+            android:layout_weight="1"
             android:orientation="vertical"
-            android:layout_marginTop="10dp">
+            android:background="@drawable/bg_hero_card"
+            android:padding="12dp"
+            android:clickable="true"
+            android:focusable="true">
 
-            <EditText
-                android:id="@+id/etHost"
-                android:layout_width="match_parent"
-                android:layout_height="44dp"
-                android:background="@drawable/bg_input"
-                android:paddingStart="12dp"
-                android:paddingEnd="12dp"
-                android:hint="Sunucu (ör: http://panel.com:8080)"
-                android:textColor="#FFFFFF"
-                android:textColorHint="#64748B"
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="XTREAM API"
+                android:textColor="#38BDF8"
                 android:textSize="13sp"
-                android:inputType="textUri"
-                android:singleLine="true" />
+                android:textStyle="bold" />
 
-            <LinearLayout
+            <TextView
+                android:id="@+id/tvXtreamSummary"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:layout_marginTop="8dp">
-
-                <EditText
-                    android:id="@+id/etUser"
-                    android:layout_width="0dp"
-                    android:layout_height="44dp"
-                    android:layout_weight="1"
-                    android:background="@drawable/bg_input"
-                    android:paddingStart="12dp"
-                    android:paddingEnd="12dp"
-                    android:hint="Kullanıcı adı"
-                    android:textColor="#FFFFFF"
-                    android:textColorHint="#64748B"
-                    android:textSize="13sp"
-                    android:inputType="text"
-                    android:singleLine="true" />
-
-                <EditText
-                    android:id="@+id/etPass"
-                    android:layout_width="0dp"
-                    android:layout_height="44dp"
-                    android:layout_weight="1"
-                    android:layout_marginStart="8dp"
-                    android:background="@drawable/bg_input"
-                    android:paddingStart="12dp"
-                    android:paddingEnd="12dp"
-                    android:hint="Şifre"
-                    android:textColor="#FFFFFF"
-                    android:textColorHint="#64748B"
-                    android:textSize="13sp"
-                    android:inputType="textPassword"
-                    android:singleLine="true" />
-            </LinearLayout>
+                android:layout_marginTop="3dp"
+                android:text="Sunucu • Kullanıcı • Şifre"
+                android:textColor="#94A3B8"
+                android:textSize="11sp"
+                android:maxLines="1"
+                android:ellipsize="end" />
         </LinearLayout>
 
-        <!-- M3U -->
         <LinearLayout
-            android:id="@+id/panelM3u"
-            android:layout_width="match_parent"
+            android:id="@+id/cardM3uEntry"
+            android:layout_width="0dp"
             android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:layout_marginStart="8dp"
             android:orientation="vertical"
-            android:layout_marginTop="10dp"
-            android:visibility="gone">
+            android:background="@drawable/bg_hero_card"
+            android:padding="12dp"
+            android:clickable="true"
+            android:focusable="true">
 
-            <EditText
-                android:id="@+id/etM3uUrl"
-                android:layout_width="match_parent"
-                android:layout_height="44dp"
-                android:background="@drawable/bg_input"
-                android:paddingStart="12dp"
-                android:paddingEnd="12dp"
-                android:hint="M3U / M3U8 URL (http://... veya https://...)"
-                android:textColor="#FFFFFF"
-                android:textColorHint="#64748B"
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="M3U / M3U8"
+                android:textColor="#10B981"
                 android:textSize="13sp"
-                android:inputType="textUri"
-                android:singleLine="true" />
+                android:textStyle="bold" />
 
-            <EditText
-                android:id="@+id/etM3uRaw"
+            <TextView
+                android:id="@+id/tvM3uSummary"
                 android:layout_width="match_parent"
-                android:layout_height="84dp"
-                android:layout_marginTop="8dp"
-                android:gravity="top|start"
-                android:background="@drawable/bg_input"
-                android:padding="10dp"
-                android:hint="Veya #EXTM3U içeriğini buraya yapıştır..."
-                android:textColor="#FFFFFF"
-                android:textColorHint="#64748B"
-                android:textSize="12sp"
-                android:inputType="textMultiLine" />
+                android:layout_height="wrap_content"
+                android:layout_marginTop="3dp"
+                android:text="URL veya #EXTM3U metni"
+                android:textColor="#94A3B8"
+                android:textSize="11sp"
+                android:maxLines="1"
+                android:ellipsize="end" />
         </LinearLayout>
-
-        <Button
-            android:id="@+id/btnLoad"
-            android:layout_width="match_parent"
-            android:layout_height="44dp"
-            android:layout_marginTop="10dp"
-            android:text="Bağlan ve Listeleri Yükle"
-            android:textSize="13sp"
-            android:textStyle="bold"
-            android:backgroundTint="#10B981"
-            android:textColor="#FFFFFF" />
     </LinearLayout>
 
-    <!-- Tür Sekmeleri -->
+    <!-- Sekmeler: Canlı TV / Filmler / Diziler / Favoriler -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -197,10 +149,13 @@
         <Button
             android:id="@+id/btnTabLive"
             android:layout_width="0dp"
-            android:layout_height="42dp"
+            android:layout_height="46dp"
             android:layout_weight="1"
-            android:text="CANLI TV"
-            android:textSize="12sp"
+            android:minWidth="0dp"
+            android:paddingStart="4dp"
+            android:paddingEnd="4dp"
+            android:text="CANLI"
+            android:textSize="11sp"
             android:textStyle="bold"
             android:backgroundTint="#10B981"
             android:textColor="#FFFFFF" />
@@ -208,26 +163,47 @@
         <Button
             android:id="@+id/btnTabVod"
             android:layout_width="0dp"
-            android:layout_height="42dp"
+            android:layout_height="46dp"
             android:layout_weight="1"
-            android:layout_marginStart="6dp"
+            android:minWidth="0dp"
+            android:paddingStart="4dp"
+            android:paddingEnd="4dp"
+            android:layout_marginStart="5dp"
             android:text="FİLMLER"
-            android:textSize="12sp"
+            android:textSize="11sp"
             android:textStyle="bold"
-            android:backgroundTint="#1E293B"
-            android:textColor="#CBD5E1" />
+            android:backgroundTint="#161D2C"
+            android:textColor="#FFFFFF" />
 
         <Button
             android:id="@+id/btnTabSeries"
             android:layout_width="0dp"
-            android:layout_height="42dp"
+            android:layout_height="46dp"
             android:layout_weight="1"
-            android:layout_marginStart="6dp"
+            android:minWidth="0dp"
+            android:paddingStart="4dp"
+            android:paddingEnd="4dp"
+            android:layout_marginStart="5dp"
             android:text="DİZİLER"
-            android:textSize="12sp"
+            android:textSize="11sp"
             android:textStyle="bold"
-            android:backgroundTint="#1E293B"
-            android:textColor="#CBD5E1" />
+            android:backgroundTint="#161D2C"
+            android:textColor="#FFFFFF" />
+
+        <Button
+            android:id="@+id/btnTabFav"
+            android:layout_width="0dp"
+            android:layout_height="46dp"
+            android:layout_weight="1"
+            android:minWidth="0dp"
+            android:paddingStart="4dp"
+            android:paddingEnd="4dp"
+            android:layout_marginStart="5dp"
+            android:text="★ FAVORİ"
+            android:textSize="11sp"
+            android:textStyle="bold"
+            android:backgroundTint="#161D2C"
+            android:textColor="#FFFFFF" />
     </LinearLayout>
 
     <!-- Kategori & Arama -->
@@ -240,15 +216,15 @@
         <Spinner
             android:id="@+id/spCategory"
             android:layout_width="0dp"
-            android:layout_height="44dp"
+            android:layout_height="46dp"
             android:layout_weight="1"
             android:background="@drawable/bg_input"
-            android:popupBackground="#151923" />
+            android:popupBackground="#121722" />
 
         <EditText
             android:id="@+id/etSearch"
             android:layout_width="0dp"
-            android:layout_height="44dp"
+            android:layout_height="46dp"
             android:layout_weight="1"
             android:layout_marginStart="8dp"
             android:background="@drawable/bg_input"
@@ -259,6 +235,7 @@
             android:textColorHint="#64748B"
             android:textSize="13sp"
             android:inputType="text"
+            android:imeOptions="actionSearch"
             android:singleLine="true" />
     </LinearLayout>
 
@@ -268,7 +245,7 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="8dp"
         android:layout_marginBottom="4dp"
-        android:text="Xtream API veya M3U bilgilerini girip bağlanabilirsin."
+        android:text="Kaynak ekle: Xtream API veya M3U / M3U8."
         android:textColor="#94A3B8"
         android:textSize="12sp" />
 
@@ -283,6 +260,7 @@
         android:id="@+id/recyclerView"
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_weight="1" />
+        android:layout_weight="1"
+        android:clipToPadding="false" />
 
 </LinearLayout>

@@ -1,0 +1,131 @@
+package com.iptv.oynatici;
+
+import android.content.SharedPreferences;
+import android.net.Uri;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.view.View;
+import android.widget.Button;
+import android.widget.EditText;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import androidx.appcompat.app.AppCompatActivity;
+
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+public class XtreamLoginActivity extends AppCompatActivity {
+
+    private final ExecutorService io = Executors.newSingleThreadExecutor();
+    private final Handler mainHandler = new Handler(Looper.getMainLooper());
+
+    private EditText etHost;
+    private EditText etUser;
+    private EditText etPass;
+    private Button btnSave;
+    private Button btnSaveAnyway;
+    private TextView tvError;
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        setContentView(R.layout.activity_xtream_login);
+
+        Button btnBack = findViewById(R.id.btnBack);
+        etHost = findViewById(R.id.etHost);
+        etUser = findViewById(R.id.etUser);
+        etPass = findViewById(R.id.etPass);
+        btnSave = findViewById(R.id.btnSaveXtream);
+        btnSaveAnyway = findViewById(R.id.btnSaveAnyway);
+        tvError = findViewById(R.id.tvError);
+
+        SharedPreferences sp = getSharedPreferences(Account.PREFS, MODE_PRIVATE);
+        etHost.setText(sp.getString("host", ""));
+        etUser.setText(sp.getString("user", ""));
+        etPass.setText(sp.getString("pass", ""));
+
+        btnBack.setOnClickListener(v -> finish());
+        btnSave.setOnClickListener(v -> verifyAndSave());
+        btnSaveAnyway.setOnClickListener(v -> {
+            String[] f = readFields();
+            if (f != null) saveAndFinish(f[0], f[1], f[2]);
+        });
+    }
+
+    /** Alanları okur; get.php?username=..&password=.. biçiminde yapıştırılmış bağlantıyı da çözer. */
+    private String[] readFields() {
+        String rawHost = etHost.getText().toString().trim();
+        String user = etUser.getText().toString().trim();
+        String pass = etPass.getText().toString().trim();
+
+        if (rawHost.contains("username=") && rawHost.contains("password=")) {
+            try {
+                Uri uri = Uri.parse(rawHost);
+                String u = uri.getQueryParameter("username");
+                String p = uri.getQueryParameter("password");
+                if (u != null && !u.isEmpty() && user.isEmpty()) user = u;
+                if (p != null && !p.isEmpty() && pass.isEmpty()) pass = p;
+            } catch (Exception ignored) {
+            }
+        }
+
+        String host = XtreamApi.normalizeBaseHost(rawHost);
+        if (host.isEmpty() || user.isEmpty() || pass.isEmpty()) {
+            Toast.makeText(this, "Sunucu, kullanıcı adı ve şifre gerekli.", Toast.LENGTH_SHORT).show();
+            return null;
+        }
+        return new String[]{host, user, pass};
+    }
+
+    private void verifyAndSave() {
+        final String[] f = readFields();
+        if (f == null) return;
+
+        tvError.setVisibility(View.GONE);
+        btnSaveAnyway.setVisibility(View.GONE);
+        btnSave.setEnabled(false);
+        btnSave.setText("Doğrulanıyor...");
+
+        io.execute(() -> {
+            String error = null;
+            try {
+                XtreamApi.authenticate(f[0], f[1], f[2]);
+            } catch (Throwable t) {
+                error = Http.friendly(t, f[1], f[2]);
+            }
+            final String err = error;
+            mainHandler.post(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                btnSave.setEnabled(true);
+                btnSave.setText("Kaydet ve Yükle");
+                if (err == null) {
+                    saveAndFinish(f[0], f[1], f[2]);
+                } else {
+                    tvError.setText(err);
+                    tvError.setVisibility(View.VISIBLE);
+                    btnSaveAnyway.setVisibility(View.VISIBLE);
+                }
+            });
+        });
+    }
+
+    private void saveAndFinish(String host, String user, String pass) {
+        getSharedPreferences(Account.PREFS, MODE_PRIVATE).edit()
+                .putString("active_mode", Account.MODE_XTREAM)
+                .putString("host", host)
+                .putString("user", user)
+                .putString("pass", pass)
+                .apply();
+        setResult(RESULT_OK);
+        finish();
+    }
+
+    @Override
+    protected void onDestroy() {
+        super.onDestroy();
+        mainHandler.removeCallbacksAndMessages(null);
+        io.shutdownNow();
+    }
+}

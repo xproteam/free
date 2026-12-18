@@ -1,0 +1,603 @@
+package com.iptv.oynatici;
+
+import android.util.Base64;
+import android.util.JsonReader;
+import android.util.JsonToken;
+
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
+
+import java.io.BufferedInputStream;
+import java.io.BufferedReader;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.io.StringReader;
+import java.io.UnsupportedEncodingException;
+import java.net.HttpURLConnection;
+import java.net.URLEncoder;
+import java.nio.charset.Charset;
+import java.text.SimpleDateFormat;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.Date;
+import java.util.HashMap;
+import java.util.Iterator;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+
+/** Xtream Codes API ve M3U yükleme işlemleri. Tüm metotlar arka plan iş parçacığında çağrılmalıdır. */
+public final class XtreamApi {
+
+    private static final int CONNECT_MS = 15_000;
+    private static final int READ_MS = 90_000;
+    private static final Charset UTF8 = Charset.forName("UTF-8");
+
+    private XtreamApi() {
+    }
+
+    // ------------------------------------------------------------------ yardımcılar
+
+    public static String normalizeBaseHost(String rawHost) {
+        if (rawHost == null) return "";
+        String cleaned = rawHost.trim();
+        if (cleaned.isEmpty()) return "";
+
+        int q = cleaned.indexOf('?');
+        if (q >= 0) cleaned = cleaned.substring(0, q);
+
+        String[] endings = {"/player_api.php", "/get.php", "/panel_api.php", "/xmltv.php", "/enigma2.php"};
+        for (String e : endings) {
+            int idx = cleaned.toLowerCase(Locale.ROOT).indexOf(e);
+            if (idx >= 0) {
+                cleaned = cleaned.substring(0, idx);
+                break;
+            }
+        }
+        while (cleaned.endsWith("/")) {
+            cleaned = cleaned.substring(0, cleaned.length() - 1);
+        }
+        if (cleaned.toLowerCase(Locale.ROOT).endsWith("/c")) {
+            cleaned = cleaned.substring(0, cleaned.length() - 2);
+        }
+        if (!cleaned.isEmpty()
+                && !cleaned.toLowerCase(Locale.ROOT).startsWith("http://")
+                && !cleaned.toLowerCase(Locale.ROOT).startsWith("https://")) {
+            cleaned = "http://" + cleaned;
+        }
+        return cleaned;
+    }
+
+    private static String urlEncode(String s) {
+        try {
+            return URLEncoder.encode(s.trim(), "UTF-8");
+        } catch (UnsupportedEncodingException e) {
+            return s.trim();
+        }
+    }
+
+    static String apiUrl(String host, String user, String pass, String action, String extra) {
+        StringBuilder sb = new StringBuilder(host)
+                .append("/player_api.php?username=").append(urlEncode(user))
+                .append("&password=").append(urlEncode(pass));
+        if (action != null && !action.isEmpty()) {
+            sb.append("&action=").append(action);
+        }
+        if (extra != null && !extra.isEmpty()) {
+            sb.append('&').append(extra);
+        }
+        return sb.toString();
+    }
+
+    private static String readScalar(JsonReader reader) throws IOException {
+        JsonToken token = reader.peek();
+        if (token == JsonToken.STRING || token == JsonToken.NUMBER || token == JsonToken.BOOLEAN) {
+            return reader.nextString();
+        }
+        reader.skipValue();
+        return "";
+    }
+
+    // ------------------------------------------------------------------ giriş doğrulama
+
+    public static final class AuthInfo {
+        public final String summary;
+
+        AuthInfo(String summary) {
+            this.summary = summary;
+        }
+    }
+
+    /** Kullanıcı bilgilerini doğrular. Hata varsa anlaşılır mesajlı IOException fırlatır. */
+    public static AuthInfo authenticate(String host, String user, String pass) throws IOException {
+        try {
+            HttpURLConnection c = Http.open(apiUrl(host, user, pass, null, null), CONNECT_MS, READ_MS);
+            String body = Http.readString(c, 2_000_000).trim();
+
+            JSONObject root;
+            try {
+                root = new JSONObject(body);
+            } catch (JSONException e) {
+                throw new IOException("Sunucu geçerli bir Xtream API yanıtı vermedi. "
+                        + "Adresi (http://alanadi:port) kontrol et.");
+            }
+            JSONObject ui = root.optJSONObject("user_info");
+            if (ui == null) {
+                throw new IOException("Sunucu kullanıcı bilgisi döndürmedi. Kullanıcı adı veya şifre hatalı olabilir.");
+            }
+
+            String auth = cleanStr(ui.optString("auth", "1"));
+            if ("0".equals(auth) || "false".equalsIgnoreCase(auth)) {
+                throw new IOException("Kullanıcı adı veya şifre hatalı.");
+            }
+            String status = cleanStr(ui.optString("status", ""));
+            if (!status.isEmpty()) {
+                String s = status.toLowerCase(Locale.ROOT);
+                if (s.contains("expired")) throw new IOException("Abonelik süresi dolmuş.");
+                if (s.contains("disabled")) throw new IOException("Hesap devre dışı.");
+                if (s.contains("banned")) throw new IOException("Hesap engellenmiş.");
+            }
+
+            StringBuilder sb = new StringBuilder();
+            sb.append(status.isEmpty() ? "Aktif" : status);
+
+            String exp = cleanStr(ui.optString("exp_date", ""));
+            if (exp.isEmpty()) {
+                sb.append(" • Süresiz");
+            } else {
+                try {
+                    long ts = Long.parseLong(exp);
+                    sb.append(" • Bitiş: ").append(new SimpleDateFormat("dd.MM.yyyy", new Locale("tr"))
+                            .format(new Date(ts * 1000L)));
+                } catch (NumberFormatException ignored) {
+                }
+            }
+            String max = cleanStr(ui.optString("max_connections", ""));
+            String act = cleanStr(ui.optString("active_cons", ""));
+            if (!max.isEmpty()) {
+                sb.append(" • Bağlantı: ").append(act.isEmpty() ? "0" : act).append("/").append(max);
+            }
+            return new AuthInfo(sb.toString());
+        } catch (IOException e) {
+            throw new IOException(Http.friendly(e, user, pass));
+        }
+    }
+
+    private static String cleanStr(String s) {
+        if (s == null) return "";
+        String t = s.trim();
+        return "null".equalsIgnoreCase(t) ? "" : t;
+    }
+
+    // ------------------------------------------------------------------ liste yükleme
+
+    public static ContentBundle loadAll(String host, String user, String pass) throws IOException {
+        AuthInfo auth = authenticate(host, user, pass);
+
+        ContentBundle bundle = new ContentBundle();
+        bundle.accountInfo = auth.summary;
+
+        List<String> failed = new ArrayList<>();
+        String firstError = "";
+
+        String[] errHolder = new String[1];
+        boolean okLive = loadSection(host, user, pass, StreamItem.Kind.LIVE,
+                "get_live_categories", "get_live_streams",
+                bundle.liveCategories, bundle.liveItems, errHolder);
+        if (!okLive) {
+            failed.add("Canlı TV");
+            if (firstError.isEmpty()) firstError = errHolder[0];
+        }
+        boolean okVod = loadSection(host, user, pass, StreamItem.Kind.VOD,
+                "get_vod_categories", "get_vod_streams",
+                bundle.vodCategories, bundle.vodItems, errHolder);
+        if (!okVod) {
+            failed.add("Filmler");
+            if (firstError.isEmpty()) firstError = errHolder[0];
+        }
+        boolean okSeries = loadSection(host, user, pass, StreamItem.Kind.SERIES,
+                "get_series_categories", "get_series",
+                bundle.seriesCategories, bundle.seriesItems, errHolder);
+        if (!okSeries) {
+            failed.add("Diziler");
+            if (firstError.isEmpty()) firstError = errHolder[0];
+        }
+
+        if (!okLive && !okVod && !okSeries) {
+            throw new IOException(firstError.isEmpty() ? "Listeler alınamadı." : firstError);
+        }
+        if (!failed.isEmpty()) {
+            StringBuilder w = new StringBuilder("Alınamayan liste: ");
+            for (int i = 0; i < failed.size(); i++) {
+                if (i > 0) w.append(", ");
+                w.append(failed.get(i));
+            }
+            bundle.warning = w.toString();
+        }
+        return bundle;
+    }
+
+    private static boolean loadSection(String host, String user, String pass, StreamItem.Kind kind,
+                                       String catAction, String streamAction,
+                                       List<CategoryOption> outCats, List<StreamItem> outItems,
+                                       String[] errOut) {
+        errOut[0] = "";
+        Map<String, String> catMap = new HashMap<>();
+        // Kategori hatası ölümcül değil: öğeler "Grup N" adıyla görünür.
+        try {
+            fetchCategories(apiUrl(host, user, pass, catAction, null), outCats, catMap);
+        } catch (IOException ignored) {
+        }
+        try {
+            fetchStreams(apiUrl(host, user, pass, streamAction, null), kind, catMap, outItems);
+            return true;
+        } catch (IOException e) {
+            errOut[0] = Http.friendly(e, user, pass);
+            return false;
+        }
+    }
+
+    private static void fetchCategories(String urlStr, List<CategoryOption> out, Map<String, String> map)
+            throws IOException {
+        HttpURLConnection conn = Http.open(urlStr, CONNECT_MS, READ_MS);
+        try (InputStream in = new BufferedInputStream(conn.getInputStream(), 16 * 1024);
+             JsonReader reader = new JsonReader(new InputStreamReader(in, UTF8))) {
+            reader.setLenient(true);
+            if (reader.peek() != JsonToken.BEGIN_ARRAY) {
+                reader.skipValue();
+                return;
+            }
+            reader.beginArray();
+            while (reader.hasNext()) {
+                if (reader.peek() != JsonToken.BEGIN_OBJECT) {
+                    reader.skipValue();
+                    continue;
+                }
+                String id = "";
+                String name = "";
+                reader.beginObject();
+                while (reader.hasNext()) {
+                    String key = reader.nextName();
+                    if ("category_id".equals(key)) id = readScalar(reader);
+                    else if ("category_name".equals(key)) name = readScalar(reader);
+                    else reader.skipValue();
+                }
+                reader.endObject();
+                if (!id.isEmpty() || !name.isEmpty()) {
+                    String display = name.isEmpty() ? ("Kategori " + id) : name;
+                    map.put(id, display);
+                    out.add(new CategoryOption(id, display));
+                }
+            }
+            reader.endArray();
+        } catch (IllegalStateException | NumberFormatException e) {
+            throw new IOException("Kategori yanıtı çözümlenemedi.");
+        } finally {
+            conn.disconnect();
+        }
+    }
+
+    private static void fetchStreams(String urlStr, StreamItem.Kind kind, Map<String, String> catMap,
+                                     List<StreamItem> out) throws IOException {
+        HttpURLConnection conn = Http.open(urlStr, CONNECT_MS, READ_MS);
+        try (InputStream in = new BufferedInputStream(conn.getInputStream(), 64 * 1024);
+             JsonReader reader = new JsonReader(new InputStreamReader(in, UTF8))) {
+            reader.setLenient(true);
+            JsonToken first = reader.peek();
+            if (first == JsonToken.BEGIN_ARRAY) {
+                readStreamArray(reader, kind, catMap, out);
+            } else if (first == JsonToken.BEGIN_OBJECT) {
+                reader.beginObject();
+                while (reader.hasNext()) {
+                    String field = reader.nextName();
+                    if (reader.peek() == JsonToken.BEGIN_ARRAY
+                            && ("vod_streams".equals(field) || "live_streams".equals(field)
+                            || "streams".equals(field) || "data".equals(field) || "series".equals(field))) {
+                        readStreamArray(reader, kind, catMap, out);
+                    } else {
+                        reader.skipValue();
+                    }
+                }
+                reader.endObject();
+            } else {
+                reader.skipValue();
+            }
+        } catch (IllegalStateException | NumberFormatException e) {
+            throw new IOException("Sunucu yanıtı çözümlenemedi (JSON değil).");
+        } finally {
+            conn.disconnect();
+        }
+    }
+
+    private static void readStreamArray(JsonReader reader, StreamItem.Kind kind,
+                                        Map<String, String> catMap, List<StreamItem> out) throws IOException {
+        reader.beginArray();
+        while (reader.hasNext()) {
+            StreamItem item = readStreamItem(reader, kind, catMap);
+            if (item != null) out.add(item);
+        }
+        reader.endArray();
+    }
+
+    private static StreamItem readStreamItem(JsonReader reader, StreamItem.Kind kind,
+                                             Map<String, String> catMap) throws IOException {
+        if (reader.peek() != JsonToken.BEGIN_OBJECT) {
+            reader.skipValue();
+            return null;
+        }
+        String streamId = "", seriesId = "", name = "", title = "", icon = "", cover = "";
+        String catId = "", ext = "", rating = "", rating5 = "";
+
+        reader.beginObject();
+        while (reader.hasNext()) {
+            String key = reader.nextName();
+            if (reader.peek() == JsonToken.NULL) {
+                reader.nextNull();
+                continue;
+            }
+            switch (key) {
+                case "stream_id": streamId = readScalar(reader); break;
+                case "series_id": seriesId = readScalar(reader); break;
+                case "name": name = readScalar(reader); break;
+                case "title": title = readScalar(reader); break;
+                case "stream_icon": icon = readScalar(reader); break;
+                case "cover": cover = readScalar(reader); break;
+                case "category_id": catId = readScalar(reader); break;
+                case "container_extension": ext = readScalar(reader); break;
+                case "rating": rating = readScalar(reader); break;
+                case "rating_5based": rating5 = readScalar(reader); break;
+                default: reader.skipValue(); break;
+            }
+        }
+        reader.endObject();
+
+        String id = !streamId.isEmpty() ? streamId : seriesId;
+        String finalName = !name.isEmpty() ? name : title;
+        if (id.isEmpty()) {
+            return null; // oynatılamayan kayıt
+        }
+        String finalIcon = !icon.isEmpty() ? icon : cover;
+        String finalRating = !rating.isEmpty() ? rating : rating5;
+        String catTitle = catMap.containsKey(catId) ? catMap.get(catId)
+                : (catId.isEmpty() ? "Genel" : "Grup " + catId);
+
+        return new StreamItem(kind, id,
+                finalName.isEmpty() ? ("İçerik #" + id) : finalName,
+                catId, catTitle, finalIcon, ext, finalRating, "");
+    }
+
+    // ------------------------------------------------------------------ M3U
+
+    public static ContentBundle loadM3uUrl(String m3uUrl) throws IOException {
+        String cleaned = m3uUrl == null ? "" : m3uUrl.trim();
+        if (cleaned.isEmpty()) {
+            throw new IOException("M3U adresi girilmedi.");
+        }
+        if (!cleaned.toLowerCase(Locale.ROOT).startsWith("http://")
+                && !cleaned.toLowerCase(Locale.ROOT).startsWith("https://")) {
+            cleaned = "http://" + cleaned;
+        }
+        try {
+            HttpURLConnection conn = Http.open(cleaned, CONNECT_MS, READ_MS);
+            try (BufferedReader br = new BufferedReader(
+                    new InputStreamReader(new BufferedInputStream(conn.getInputStream(), 64 * 1024), UTF8))) {
+                return M3uParser.parse(br);
+            } finally {
+                conn.disconnect();
+            }
+        } catch (IOException e) {
+            throw new IOException(Http.friendly(e));
+        }
+    }
+
+    public static ContentBundle loadM3uFile(File file) throws IOException {
+        try (BufferedReader br = new BufferedReader(
+                new InputStreamReader(new BufferedInputStream(new FileInputStream(file), 64 * 1024), UTF8))) {
+            return M3uParser.parse(br);
+        }
+    }
+
+    public static ContentBundle loadM3uText(String text) throws IOException {
+        return M3uParser.parse(new BufferedReader(new StringReader(text)));
+    }
+
+    // ------------------------------------------------------------------ dizi bölümleri
+
+    public static final class SeriesDetail {
+        public String plot = "";
+        public final List<StreamItem> episodes = new ArrayList<>();
+    }
+
+    private static final class Ep {
+        final int season;
+        final int num;
+        final StreamItem item;
+
+        Ep(int season, int num, StreamItem item) {
+            this.season = season;
+            this.num = num;
+            this.item = item;
+        }
+    }
+
+    public static SeriesDetail fetchSeries(String host, String user, String pass, String seriesId,
+                                           String fallbackIcon) throws IOException {
+        try {
+            HttpURLConnection c = Http.open(
+                    apiUrl(host, user, pass, "get_series_info", "series_id=" + urlEncode(seriesId)),
+                    CONNECT_MS, READ_MS);
+            String body = Http.readString(c, 12_000_000).trim();
+
+            JSONObject root;
+            try {
+                root = new JSONObject(body);
+            } catch (JSONException e) {
+                throw new IOException("Dizi bilgisi çözümlenemedi.");
+            }
+
+            SeriesDetail detail = new SeriesDetail();
+            JSONObject info = root.optJSONObject("info");
+            if (info != null) {
+                detail.plot = cleanStr(info.optString("plot", ""));
+            }
+
+            List<Ep> eps = new ArrayList<>();
+            Object raw = root.opt("episodes");
+            if (raw instanceof JSONObject) {
+                JSONObject map = (JSONObject) raw;
+                Iterator<String> keys = map.keys();
+                while (keys.hasNext()) {
+                    String key = keys.next();
+                    JSONArray arr = map.optJSONArray(key);
+                    if (arr != null) {
+                        addEpisodes(arr, parseIntSafe(key, 1), host, user, pass, fallbackIcon, eps);
+                    }
+                }
+            } else if (raw instanceof JSONArray) {
+                JSONArray outer = (JSONArray) raw;
+                for (int i = 0; i < outer.length(); i++) {
+                    Object o = outer.opt(i);
+                    if (o instanceof JSONArray) {
+                        addEpisodes((JSONArray) o, i + 1, host, user, pass, fallbackIcon, eps);
+                    } else if (o instanceof JSONObject) {
+                        addEpisode((JSONObject) o, 1, host, user, pass, fallbackIcon, eps);
+                    }
+                }
+            }
+
+            Collections.sort(eps, new Comparator<Ep>() {
+                @Override
+                public int compare(Ep a, Ep b) {
+                    if (a.season != b.season) return a.season < b.season ? -1 : 1;
+                    if (a.num != b.num) return a.num < b.num ? -1 : 1;
+                    return 0;
+                }
+            });
+            for (Ep e : eps) {
+                detail.episodes.add(e.item);
+            }
+            if (detail.episodes.isEmpty()) {
+                throw new IOException("Bu dizi için bölüm bulunamadı.");
+            }
+            return detail;
+        } catch (IOException e) {
+            throw new IOException(Http.friendly(e, user, pass));
+        }
+    }
+
+    private static void addEpisodes(JSONArray arr, int seasonFallback, String host, String user, String pass,
+                                    String fallbackIcon, List<Ep> out) {
+        for (int i = 0; i < arr.length(); i++) {
+            JSONObject o = arr.optJSONObject(i);
+            if (o != null) addEpisode(o, seasonFallback, host, user, pass, fallbackIcon, out);
+        }
+    }
+
+    private static void addEpisode(JSONObject o, int seasonFallback, String host, String user, String pass,
+                                   String fallbackIcon, List<Ep> out) {
+        String id = cleanStr(o.optString("id", ""));
+        if (id.isEmpty()) return;
+        int season = parseIntSafe(cleanStr(o.optString("season", "")), seasonFallback);
+        int num = parseIntSafe(cleanStr(o.optString("episode_num", "")), out.size() + 1);
+        String ext = cleanStr(o.optString("container_extension", ""));
+        if (ext.isEmpty()) ext = "mp4";
+        String title = cleanStr(o.optString("title", ""));
+
+        String icon = fallbackIcon == null ? "" : fallbackIcon;
+        String duration = "";
+        JSONObject info = o.optJSONObject("info");
+        if (info != null) {
+            String img = cleanStr(info.optString("movie_image", ""));
+            if (!img.isEmpty()) icon = img;
+            duration = cleanStr(info.optString("duration", ""));
+        }
+
+        String url = host + "/series/" + StreamItem.enc(user) + "/" + StreamItem.enc(pass)
+                + "/" + id + "." + ext;
+        String label = String.format(Locale.ROOT, "S%02d E%02d", season, num)
+                + (title.isEmpty() ? "" : " • " + title);
+        String seasonName = "Sezon " + season;
+        String meta = duration.isEmpty() ? seasonName : seasonName + " • " + duration;
+
+        out.add(new Ep(season, num, new StreamItem(StreamItem.Kind.SERIES, id, label,
+                String.valueOf(season), meta, icon, ext, "", url)));
+    }
+
+    private static int parseIntSafe(String s, int fallback) {
+        if (s == null) return fallback;
+        try {
+            return Integer.parseInt(s.trim());
+        } catch (NumberFormatException e) {
+            return fallback;
+        }
+    }
+
+    // ------------------------------------------------------------------ EPG
+
+    /** Canlı yayın için "Şimdi / Sonra" özetini döndürür; bilgi yoksa boş metin. */
+    public static String fetchEpgSummary(String host, String user, String pass, String streamId) {
+        try {
+            HttpURLConnection c = Http.open(
+                    apiUrl(host, user, pass, "get_short_epg", "stream_id=" + urlEncode(streamId) + "&limit=3"),
+                    8_000, 15_000);
+            String body = Http.readString(c, 2_000_000).trim();
+            JSONObject root = new JSONObject(body);
+            JSONArray list = root.optJSONArray("epg_listings");
+            if (list == null || list.length() == 0) return "";
+
+            long now = System.currentTimeMillis() / 1000L;
+            SimpleDateFormat hm = new SimpleDateFormat("HH:mm", Locale.ROOT);
+            String current = "";
+            String next = "";
+            for (int i = 0; i < list.length(); i++) {
+                JSONObject o = list.optJSONObject(i);
+                if (o == null) continue;
+                long start = parseLongSafe(cleanStr(o.optString("start_timestamp", "")));
+                long end = parseLongSafe(cleanStr(o.optString("stop_timestamp", "")));
+                String title = decodeEpgText(cleanStr(o.optString("title", "")));
+                if (title.isEmpty()) continue;
+                String span = (start > 0 && end > 0)
+                        ? " (" + hm.format(new Date(start * 1000L)) + "–" + hm.format(new Date(end * 1000L)) + ")"
+                        : "";
+                if (start > 0 && end > 0 && now >= start && now < end && current.isEmpty()) {
+                    current = "Şimdi: " + title + span;
+                } else if (start > now && next.isEmpty()) {
+                    next = "Sonra: " + title + span;
+                }
+            }
+            if (current.isEmpty() && !next.isEmpty()) {
+                return next;
+            }
+            if (!current.isEmpty() && !next.isEmpty()) {
+                return current + "   " + next;
+            }
+            return current;
+        } catch (Exception e) {
+            return "";
+        }
+    }
+
+    private static long parseLongSafe(String s) {
+        try {
+            return Long.parseLong(s);
+        } catch (NumberFormatException e) {
+            return 0L;
+        }
+    }
+
+    private static String decodeEpgText(String s) {
+        if (s.isEmpty()) return "";
+        try {
+            byte[] raw = Base64.decode(s, Base64.DEFAULT);
+            String decoded = new String(raw, UTF8).trim();
+            return decoded.isEmpty() ? s : decoded;
+        } catch (IllegalArgumentException e) {
+            return s;
+        }
+    }
+}
