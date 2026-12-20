@@ -88,8 +88,8 @@ public class MediaAdapter extends RecyclerView.Adapter<MediaAdapter.MediaViewHol
             boolean fav = favorites.contains(item);
             boolean row = style == STYLE_ROW;
             holder.tvFav.setText(fav ? "♥" : (row ? "☆" : "♡"));
-            holder.tvFav.setTextColor(fav ? (row ? 0xFFFACC15 : 0xFFF43F5E)
-                    : (row ? 0xFF64748B : 0xFFFFFFFF));
+            holder.tvFav.setTextColor(fav ? (row ? 0xFFD9B44A : 0xFFE0687A)
+                    : (row ? 0xFF7A869B : 0xFFFFFFFF));
         }
 
         holder.itemView.setOnClickListener(v -> {
@@ -154,17 +154,17 @@ public class MediaAdapter extends RecyclerView.Adapter<MediaAdapter.MediaViewHol
 
     private void bindRow(MediaViewHolder holder, StreamItem item) {
         if (item.kind == StreamItem.Kind.LIVE) {
-            holder.accentBar.setBackgroundColor(0xFF10B981);
+            holder.accentBar.setBackgroundColor(0xFF2DB38A);
             holder.tvBadge.setText("CANLI");
-            holder.tvBadge.setTextColor(0xFF10B981);
+            holder.tvBadge.setTextColor(0xFF2DB38A);
         } else if (item.kind == StreamItem.Kind.VOD) {
-            holder.accentBar.setBackgroundColor(0xFF0EA5E9);
+            holder.accentBar.setBackgroundColor(0xFF3B82B8);
             holder.tvBadge.setText("FİLM");
-            holder.tvBadge.setTextColor(0xFF38BDF8);
+            holder.tvBadge.setTextColor(0xFF6BA6D1);
         } else {
-            holder.accentBar.setBackgroundColor(0xFFF59E0B);
+            holder.accentBar.setBackgroundColor(0xFFC48A2C);
             holder.tvBadge.setText(item.hasDirectUrl() ? "BÖLÜM" : "DİZİ");
-            holder.tvBadge.setTextColor(0xFFFBBF24);
+            holder.tvBadge.setTextColor(0xFFD6A546);
         }
 
         // Geri dönüştürülen görünümde eski logo yüklemesini iptal et (yanlış logo gösterimini önler)

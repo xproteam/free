@@ -42,3 +42,22 @@
 - Düzeltme: önceki sürümde `setPrioritizeTimeOverSizeThresholds(true)` 4K'da bellek taşmasına yol açabilirdi → kapatıldı
 - Önceki derleme hataları (Kotlin sürüm çakışması, `setBackBuffer`) bu pakete dahildir
 - Görünüm Smarters Pro'ya yaklaştırıldı: yatay düzen, çizgi ikonlar, parlama efektli zemin, tam boy Canlı TV kutusu, kanal logo ızgarası, kategori arama, mor-pembe giriş ekranı
+
+---
+# v6.1 değişiklikleri
+## Görünüm
+- **Kenardaki siyah şerit giderildi:** pencere artık çentik/kamera deliği alanına da çiziyor (`shortEdges`), tam ekran (immersive) çalışıyor; içerik güvenli alana kaydırılıyor, arka plan ekranı tamamen kaplıyor (`BaseActivity`, `Ui`).
+- **Gri sistem diyalogları kaldırıldı:** «Kaynak ekle», «Hesap» ve «Ayarlar» artık uygulama içi sayfalar (`SourcesActivity`, `SettingsActivity`). Kalan diyaloglar (oynatıcı menüsü, silme onayı) koyu/yuvarlak uygulama temasında.
+- **Uygulama ilk açıldığında** gri kutu yerine doğrudan «Kaynak ekle» sayfası açılıyor.
+- **Renkler sakinleştirildi:** neon geçişler yerine donuk teal/mor/bakır tonlar; küçük kutular koyu cam görünümlü; giriş ekranları mor-pembe yerine koyu lacivert + tek vurgu rengi (`colors.xml`).
+- Kumanda/TV için odak halkaları (kutular, düğmeler).
+## Mantık / hata düzeltmeleri
+- Liste ekranında oynatıcıdan veya favoriden dönünce liste **başa sarıyordu** → yalnızca kategori/arama değişince başa dönüyor.
+- Favoriler/Arama ekranında (kategori paneli yokken) ızgara sütun sayısı yanlış hesaplanıyordu → düzeltildi.
+- M3U kaynağında önbellek anahtarı yapıştırılan metne bağlı değildi; metin değişince eski liste gösterilebiliyordu → anahtara dosya boyutu/tarihi eklendi.
+- M3U «çok büyük kayıtlı metin» için «bir boşluk yaz» tuhaflığı yerine **«Kayıtlı metni sil»** düğmesi (silme, kaydedilince uygulanır; vazgeçilirse kayıt bozulmaz).
+- «Listeyi kaldır» eklendi (giriş bilgileri + önbellek silinir, favoriler korunur); kaynak yokken gereksiz yenileme denemesi yapılmıyor.
+- Hesap sayfasında M3U adresindeki kullanıcı/şifre gizleniyor (yalnızca alan adı).
+- Xtream girişinde «Şifreyi göster» ve klavyeden «Bitti» ile giriş; klavye açılınca form kaymıyor (`adjustResize` + ime boşluğu).
+- «Önbelleği temizle» artık listeyi hemen yeniden indiriyor.
+- Oynatıcıda üst düğmeler çentiğin altında kalmıyor.

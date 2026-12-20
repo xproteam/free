@@ -13,7 +13,6 @@ import android.widget.Spinner;
 import android.widget.TextView;
 import android.widget.Toast;
 
-import androidx.appcompat.app.AppCompatActivity;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
@@ -23,7 +22,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /** Xtream dizisinin sezon ve bölümlerini gösterir. */
-public class EpisodesActivity extends AppCompatActivity implements MediaAdapter.Listener {
+public class EpisodesActivity extends BaseActivity implements MediaAdapter.Listener {
 
     public static final String EXTRA_SERIES_ID = "series_id";
     public static final String EXTRA_NAME = "series_name";

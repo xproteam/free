@@ -16,9 +16,6 @@ import android.widget.Toast;
 
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
-import androidx.core.view.WindowCompat;
-import androidx.core.view.WindowInsetsCompat;
-import androidx.core.view.WindowInsetsControllerCompat;
 import androidx.media3.common.AudioAttributes;
 import androidx.media3.common.C;
 import androidx.media3.common.MediaItem;
@@ -150,6 +147,7 @@ public class PlayerActivity extends AppCompatActivity {
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        Ui.allowCutout(getWindow());
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_player);
         enableImmersiveFullscreen();
@@ -164,6 +162,8 @@ public class PlayerActivity extends AppCompatActivity {
 
         playerView = findViewById(R.id.playerView);
         topOverlay = findViewById(R.id.topOverlay);
+        // Video tam ekran kalır; yalnızca üst düğmeler çentiğin/kamera deliğinin altında kalmasın
+        Ui.applySafeInsets(topOverlay);
         tvTitle = findViewById(R.id.tvPlayingTitle);
         tvEpg = findViewById(R.id.tvEpg);
         tvMessage = findViewById(R.id.tvMessage);
@@ -239,10 +239,7 @@ public class PlayerActivity extends AppCompatActivity {
     }
 
     private void enableImmersiveFullscreen() {
-        WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
-        WindowInsetsControllerCompat c = WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
-        c.hide(WindowInsetsCompat.Type.systemBars());
-        c.setSystemBarsBehavior(WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+        Ui.hideSystemBars(getWindow());
     }
 
     // ------------------------------------------------------------------ oynatıcı kurulum / bitiş
@@ -568,7 +565,7 @@ public class PlayerActivity extends AppCompatActivity {
         if (player == null) return;
         final String[] labels = {"Ses", "Altyazı", "Video kalitesi"};
         final int[] types = {C.TRACK_TYPE_AUDIO, C.TRACK_TYPE_TEXT, C.TRACK_TYPE_VIDEO};
-        new AlertDialog.Builder(this)
+        AlertDialog menu = new AlertDialog.Builder(this)
                 .setTitle("Oynatma ayarları")
                 .setItems(labels, (dialog, which) -> {
                     if (player == null) return;
@@ -577,11 +574,11 @@ public class PlayerActivity extends AppCompatActivity {
                                 + " seçeneği yok.", Toast.LENGTH_SHORT).show();
                         return;
                     }
-                    new TrackSelectionDialogBuilder(this, labels[which], player, types[which])
-                            .build()
-                            .show();
+                    Ui.show(new TrackSelectionDialogBuilder(this, labels[which], player, types[which])
+                            .build());
                 })
-                .show();
+                .create();
+        Ui.show(menu);
     }
 
     private void openExternalPlayer() {

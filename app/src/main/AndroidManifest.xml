@@ -39,7 +39,7 @@
             android:name=".BrowseActivity"
             android:screenOrientation="sensorLandscape"
             android:exported="false"
-            android:windowSoftInputMode="adjustPan" />
+            android:windowSoftInputMode="adjustResize" />
 
         <activity
             android:name=".XtreamLoginActivity"
@@ -53,6 +53,18 @@
             android:screenOrientation="sensorLandscape"
             android:exported="false"
             android:windowSoftInputMode="adjustResize"
+            android:configChanges="orientation|screenSize|keyboardHidden" />
+
+        <activity
+            android:name=".SourcesActivity"
+            android:screenOrientation="sensorLandscape"
+            android:exported="false"
+            android:configChanges="orientation|screenSize|keyboardHidden" />
+
+        <activity
+            android:name=".SettingsActivity"
+            android:screenOrientation="sensorLandscape"
+            android:exported="false"
             android:configChanges="orientation|screenSize|keyboardHidden" />
 
         <activity

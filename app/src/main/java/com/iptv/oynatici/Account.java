@@ -29,14 +29,18 @@ public final class Account {
     public final String pass;
     public final String m3uUrl;
     public final boolean hasRaw;
+    /** Yapıştırılan M3U metni değişince önbellek anahtarı da değişsin diye (boyut + tarih). */
+    private final String rawStamp;
 
-    private Account(String mode, String host, String user, String pass, String m3uUrl, boolean hasRaw) {
+    private Account(String mode, String host, String user, String pass, String m3uUrl, boolean hasRaw,
+                    String rawStamp) {
         this.mode = mode;
         this.host = host;
         this.user = user;
         this.pass = pass;
         this.m3uUrl = m3uUrl;
         this.hasRaw = hasRaw;
+        this.rawStamp = rawStamp;
     }
 
     public static Account load(Context ctx) {
@@ -61,7 +65,8 @@ public final class Account {
                 sp.getString("user", ""),
                 sp.getString("pass", ""),
                 sp.getString("m3u_url", ""),
-                rawFile(ctx).exists() && rawFile(ctx).length() > 0
+                rawFile(ctx).exists() && rawFile(ctx).length() > 0,
+                rawFile(ctx).exists() ? (rawFile(ctx).length() + ":" + rawFile(ctx).lastModified()) : ""
         );
     }
 
@@ -83,8 +88,16 @@ public final class Account {
 
     /** Önbellek dosyasını bu kaynağa özgü yapan anahtar. */
     public String cacheKey() {
-        String raw = isXtream() ? ("x|" + host + "|" + user) : ("m|" + m3uUrl + "|" + hasRaw);
+        String raw = isXtream() ? ("x|" + host + "|" + user) : ("m|" + m3uUrl + "|" + (hasRaw ? rawStamp : ""));
         return Integer.toHexString(raw.hashCode());
+    }
+
+    /** Kayıtlı kaynağı ve kimlik bilgilerini tamamen siler. */
+    public static void clear(Context ctx) {
+        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+                .remove("active_mode").remove("host").remove("user").remove("pass").remove("m3u_url")
+                .apply();
+        deleteRaw(ctx);
     }
 
     // ---- Ham M3U dosyası ----

@@ -1,4 +1,4 @@
-# Velora IPTV v6.0
+# Velora IPTV v6.1
 
 IPTV Smarters Pro tarzı Android IPTV oynatıcı (Java, Media3/ExoPlayer). Xtream Codes API ve M3U/M3U8 destekler.
 
@@ -6,7 +6,8 @@ IPTV Smarters Pro tarzı Android IPTV oynatıcı (Java, Media3/ExoPlayer). Xtrea
 - **Ana ekran:** üstte logo, saat/tarih ve yuvarlak ikonlar (ara, favoriler, hesap, yenile); solda tam boy renk geçişli *Canlı TV* kutusu, sağda *Filmler* ve *Diziler*, altında *Favoriler / Ayarlar / Listeler*; en altta aktif liste ve hesap bitiş bilgisi
 - **Canlı TV:** solda kategori paneli (kategori arama kutusu, yayın sayıları, Tümü / Favoriler), sağda logolu kanal kartları ızgarası
 - **Filmler / Diziler:** afiş ızgarası, puan rozeti, kalp ile favori
-- **Giriş ekranları:** mor-pembe geçişli «Giriş Bilgilerinizi Girin» ekranı
+- **Kaynak ekle / Hesap / Ayarlar:** gri diyalog yerine uygulama içi tam ekran sayfalar; koyu lacivert tema, tek vurgu rengi
+- **Tam ekran:** çentik/kamera deliği alanı dahil, kenarlarda siyah şerit yok
 - Genel arama (üstteki büyüteç), dizi sezon/bölüm ekranı, otomatik sonraki bölüm, açılışta önbellekten anında liste
 
 ## 4K / performans

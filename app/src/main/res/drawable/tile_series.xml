@@ -1,5 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
-<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
-    <gradient android:angle="0" android:startColor="#FF2E6E" android:endColor="#FF8F1F" />
-    <corners android:radius="3dp" />
-</shape>
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_focused="true">
+        <shape android:shape="rectangle">
+            <gradient android:angle="0" android:startColor="#A04A5E" android:endColor="#AE7240" />
+            <corners android:radius="14dp" />
+            <stroke android:width="3dp" android:color="#E8EDF5" />
+        </shape>
+    </item>
+    <item>
+        <shape android:shape="rectangle">
+            <gradient android:angle="0" android:startColor="#A04A5E" android:endColor="#AE7240" />
+            <corners android:radius="14dp" />
+        </shape>
+    </item>
+</selector>

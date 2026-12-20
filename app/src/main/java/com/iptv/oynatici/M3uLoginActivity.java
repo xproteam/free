@@ -2,17 +2,17 @@ package com.iptv.oynatici;
 
 import android.content.SharedPreferences;
 import android.os.Bundle;
+import android.view.View;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.TextView;
 import android.widget.Toast;
 
-import androidx.appcompat.app.AppCompatActivity;
 
 import java.io.IOException;
 import java.util.Locale;
 
-public class M3uLoginActivity extends AppCompatActivity {
+public class M3uLoginActivity extends BaseActivity {
 
     /** Bundan büyük ham metin düzenleme kutusuna yüklenmez (arayüz donmasın). */
     private static final int MAX_PREFILL_CHARS = 200_000;
@@ -40,7 +40,14 @@ public class M3uLoginActivity extends AppCompatActivity {
                 // Çok büyük: kutuya yükleme, kayıtlı kalsın
                 rawKeptUntouched = true;
                 tvNote.setText("Kayıtlı ham liste çok büyük, burada gösterilmiyor. "
-                        + "Değiştirmek için yeni metin yapıştır; silmek için aşağıdaki kutuya bir boşluk yazıp URL ver.");
+                        + "Değiştirmek için yeni metin yapıştır ya da silip yalnızca URL kullan.");
+                final Button btnDeleteRaw = findViewById(R.id.btnDeleteRaw);
+                btnDeleteRaw.setVisibility(View.VISIBLE);
+                btnDeleteRaw.setOnClickListener(v -> {
+                    rawKeptUntouched = false; // silme, «Liste ekle» ile kaydedilince yapılır (vazgeçilirse kayıt bozulmaz)
+                    btnDeleteRaw.setVisibility(View.GONE);
+                    tvNote.setText("Kayıtlı metin kaldırılacak. URL gir veya yeni metin yapıştır, sonra «Liste ekle».");
+                });
             } else {
                 etRaw.setText(raw);
             }

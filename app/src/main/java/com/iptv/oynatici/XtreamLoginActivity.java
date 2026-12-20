@@ -5,18 +5,20 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.text.InputType;
 import android.view.View;
+import android.view.inputmethod.EditorInfo;
+import android.widget.CheckBox;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.TextView;
 import android.widget.Toast;
 
-import androidx.appcompat.app.AppCompatActivity;
 
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
-public class XtreamLoginActivity extends AppCompatActivity {
+public class XtreamLoginActivity extends BaseActivity {
 
     private final ExecutorService io = Executors.newSingleThreadExecutor();
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
@@ -47,6 +49,20 @@ public class XtreamLoginActivity extends AppCompatActivity {
         etPass.setText(sp.getString("pass", ""));
 
         btnBack.setOnClickListener(v -> finish());
+        CheckBox cbShow = findViewById(R.id.cbShowPass);
+        cbShow.setOnCheckedChangeListener((b, checked) -> {
+            etPass.setInputType(InputType.TYPE_CLASS_TEXT | (checked
+                    ? InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
+                    : InputType.TYPE_TEXT_VARIATION_PASSWORD));
+            etPass.setSelection(etPass.getText().length());
+        });
+        etPass.setOnEditorActionListener((v, actionId, event) -> {
+            if (actionId == EditorInfo.IME_ACTION_DONE && btnSave.isEnabled()) {
+                verifyAndSave();
+                return true;
+            }
+            return false;
+        });
         btnSave.setOnClickListener(v -> verifyAndSave());
         btnSaveAnyway.setOnClickListener(v -> {
             String[] f = readFields();

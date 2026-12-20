@@ -16,7 +16,6 @@ import android.widget.ProgressBar;
 import android.widget.TextView;
 import android.widget.Toast;
 
-import androidx.appcompat.app.AppCompatActivity;
 import androidx.recyclerview.widget.GridLayoutManager;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
@@ -27,7 +26,7 @@ import java.util.List;
 import java.util.Map;
 
 /** Canlı TV / Filmler / Diziler / Favoriler: solda kategori paneli, sağda liste veya afiş ızgarası. */
-public class BrowseActivity extends AppCompatActivity
+public class BrowseActivity extends BaseActivity
         implements MediaAdapter.Listener, CategoryAdapter.Listener {
 
     public static final String EXTRA_MODE = "mode";
@@ -199,7 +198,7 @@ public class BrowseActivity extends AppCompatActivity
     private void onRepoChanged() {
         progress.setVisibility(repo.isLoading() ? View.VISIBLE : View.GONE);
         buildCategories();
-        applyFilters();
+        applyFilters(false);
     }
 
     private String titleForMode() {
@@ -220,7 +219,8 @@ public class BrowseActivity extends AppCompatActivity
     private int computeSpan() {
         DisplayMetrics dm = getResources().getDisplayMetrics();
         float widthDp = dm.widthPixels / dm.density;
-        float sidebarDp = getResources().getDimension(R.dimen.sidebar_width) / dm.density;
+        boolean hasSidebar = mode != Mode.FAV && mode != Mode.ALL;
+        float sidebarDp = hasSidebar ? getResources().getDimension(R.dimen.sidebar_width) / dm.density : 0f;
         float available = widthDp - sidebarDp - 16f;
         float cell = style == MediaAdapter.STYLE_CHANNEL ? 128f : 112f;
         int span = (int) (available / cell);
@@ -299,6 +299,11 @@ public class BrowseActivity extends AppCompatActivity
     }
 
     private void applyFilters() {
+        applyFilters(true);
+    }
+
+    /** @param resetScroll yalnızca kategori/arama değişince başa dön; veri güncellenince kaldığın yerde kal. */
+    private void applyFilters(boolean resetScroll) {
         List<StreamItem> out = new ArrayList<>();
         String q = StreamItem.normalize(etSearch.getText().toString().trim());
         Favorites favs = repo.getFavorites();
@@ -320,7 +325,7 @@ public class BrowseActivity extends AppCompatActivity
         }
 
         itemsAdapter.setItems(out);
-        rvItems.scrollToPosition(0);
+        if (resetScroll) rvItems.scrollToPosition(0);
         tvCount.setText(out.size() + " öğe");
 
         if (out.isEmpty()) {
@@ -409,7 +414,7 @@ public class BrowseActivity extends AppCompatActivity
                 Toast.LENGTH_SHORT).show();
         buildCategories();
         if (mode == Mode.FAV || CAT_FAV.equals(selectedCat)) {
-            applyFilters();
+            applyFilters(false);
         }
     }
 }

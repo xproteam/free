@@ -1,0 +1,46 @@
+package com.iptv.oynatici;
+
+import android.os.Bundle;
+import android.view.View;
+
+import androidx.annotation.LayoutRes;
+import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.view.WindowCompat;
+
+/**
+ * Tüm ekranların ortak tabanı:
+ * - Tam ekran (durum/gezinme çubuğu gizli, kenardan çekince geçici görünür)
+ * - Çentik / kamera deliği alanına da çizer; kenarlarda siyah şerit kalmaz.
+ *   İçerik ise güvenli alana (çentik, çubuklar, klavye) taşınır, arka plan ise ekranı tamamen kaplar.
+ */
+public abstract class BaseActivity extends AppCompatActivity {
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        Ui.allowCutout(getWindow());
+        super.onCreate(savedInstanceState);
+        WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
+    }
+
+    @Override
+    public void setContentView(@LayoutRes int layoutResID) {
+        super.setContentView(layoutResID);
+        View content = findViewById(android.R.id.content);
+        if (content instanceof android.view.ViewGroup && ((android.view.ViewGroup) content).getChildCount() > 0) {
+            Ui.applySafeInsets(((android.view.ViewGroup) content).getChildAt(0));
+        }
+        Ui.hideSystemBars(getWindow());
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        Ui.hideSystemBars(getWindow());
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus) Ui.hideSystemBars(getWindow());
+    }
+}
