@@ -1,24 +1,30 @@
-# Velora IPTV Pro v5.0
+# Velora IPTV v6.0
 
-Android (Java, Media3/ExoPlayer) IPTV oynatıcı. Xtream Codes API ve M3U/M3U8 destekler.
+IPTV Smarters Pro tarzı Android IPTV oynatıcı (Java, Media3/ExoPlayer). Xtream Codes API ve M3U/M3U8 destekler.
 
-## Özellikler
-- Xtream girişi önce sunucuda **doğrulanır** (hatalı şifre, süresi dolmuş hesap açıkça bildirilir); hesap bitiş tarihi ve bağlantı sayısı gösterilir
-- M3U URL veya ham metin; kategoriler Canlı / Film / Dizi sekmelerine ayrı ayrı dağıtılır
-- **Diziler**: sezon seçimi, bölüm listesi, bölüm bitince otomatik sonraki bölüm
-- **Favoriler** (yıldız), Türkçe karakterden bağımsız arama (`cocuk` → `Çocuk`)
-- Açılışta **önbellekten anında** liste, 12 saatten eskiyse arka planda yenileme
-- Oynatıcı: kanal değiştirme (◀ ▶, kumanda CH+/CH-, ↑/↓), ses/altyazı/kalite seçimi, en-boy modu, film/bölümde kaldığın yerden devam
-- Canlıda otomatik yeniden bağlanma ve `.ts` → `.m3u8` yedek denemesi, Xtream EPG (Şimdi/Sonra)
-- Android TV / kumanda desteği
+## Arayüz (IPTV Smarters Pro tarzı, yatay)
+- **Ana ekran:** üstte logo, saat/tarih ve yuvarlak ikonlar (ara, favoriler, hesap, yenile); solda tam boy renk geçişli *Canlı TV* kutusu, sağda *Filmler* ve *Diziler*, altında *Favoriler / Ayarlar / Listeler*; en altta aktif liste ve hesap bitiş bilgisi
+- **Canlı TV:** solda kategori paneli (kategori arama kutusu, yayın sayıları, Tümü / Favoriler), sağda logolu kanal kartları ızgarası
+- **Filmler / Diziler:** afiş ızgarası, puan rozeti, kalp ile favori
+- **Giriş ekranları:** mor-pembe geçişli «Giriş Bilgilerinizi Girin» ekranı
+- Genel arama (üstteki büyüteç), dizi sezon/bölüm ekranı, otomatik sonraki bölüm, açılışta önbellekten anında liste
+
+## 4K / performans
+- Donanım çözücü öncelikli, yazılım çözücü yalnızca yedek
+- OkHttp ile akış (bağlantı havuzu, HTTP/2) – büyük film dosyalarında daha kararlı
+- Canlı ve film/dizi için ayrı tampon profili; 4K'da bellek taşmasını önleyen boyut sınırı
+- Uyarlanabilir yayınlarda çözünürlüğü ekrana göre sınırlama (Ayarlar'dan kapatılabilir)
+- Kare atlama algılanırsa «Video kalitesi» menüsünü öneren uyarı
+- Afiş ızgarasında düşük bellekli görüntü formatı ve küçük önbellek boyutları
+
+## Oynatıcı
+Kanal değiştirme (◀ ▶, kumanda CH+/CH-, ↑/↓), ses/altyazı/kalite seçimi, en-boy modu, kaldığın yerden devam, canlıda otomatik yeniden bağlanma ve `.ts`→`.m3u8` yedeği, Xtream EPG (Şimdi/Sonra), Android TV kumanda desteği.
 
 ## Derleme
 Android Studio ile aç ve Run, ya da:
 
     ./gradlew assembleDebug
 
-APK: `app/build/outputs/apk/debug/app-debug.apk`  (JDK 17 gerekir)
+APK: `app/build/outputs/apk/debug/app-debug.apk` (JDK 17). GitHub'a yüklersen `.github/workflows/android.yml` APK'yı otomatik derler.
 
-GitHub'a yüklersen `.github/workflows/android.yml` APK'yı otomatik derler.
-
-> Uygulama yalnızca senin yasal olarak erişim hakkın olan yayınlar içindir.
+> Uygulama yalnızca yasal olarak erişim hakkın olan yayınlar içindir.

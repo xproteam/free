@@ -25,6 +25,7 @@
 
         <activity
             android:name=".MainActivity"
+            android:screenOrientation="sensorLandscape"
             android:exported="true"
             android:configChanges="orientation|screenSize|keyboardHidden">
             <intent-filter>
@@ -35,19 +36,28 @@
         </activity>
 
         <activity
+            android:name=".BrowseActivity"
+            android:screenOrientation="sensorLandscape"
+            android:exported="false"
+            android:windowSoftInputMode="adjustPan" />
+
+        <activity
             android:name=".XtreamLoginActivity"
+            android:screenOrientation="sensorLandscape"
             android:exported="false"
             android:windowSoftInputMode="adjustResize"
             android:configChanges="orientation|screenSize|keyboardHidden" />
 
         <activity
             android:name=".M3uLoginActivity"
+            android:screenOrientation="sensorLandscape"
             android:exported="false"
             android:windowSoftInputMode="adjustResize"
             android:configChanges="orientation|screenSize|keyboardHidden" />
 
         <activity
             android:name=".EpisodesActivity"
+            android:screenOrientation="sensorLandscape"
             android:exported="false"
             android:configChanges="orientation|screenSize|keyboardHidden" />
 

@@ -1,154 +1,153 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:orientation="vertical"
-    android:padding="18dp"
-    android:background="#070A10">
+    android:fillViewport="true"
+    android:background="@drawable/bg_login">
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:minHeight="320dp"
         android:orientation="horizontal"
-        android:gravity="center_vertical"
-        android:paddingBottom="14dp">
+        android:gravity="center_vertical">
 
-        <Button
-            android:id="@+id/btnBack"
-            android:layout_width="wrap_content"
-            android:layout_height="40dp"
-            android:text="Geri"
-            android:textSize="12sp"
-            android:backgroundTint="#1E293B"
-            android:textColor="#E2E8F0" />
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:orientation="vertical"
+            android:gravity="center"
+            android:padding="16dp">
 
-        <TextView
+            <ImageView
+                android:layout_width="96dp"
+                android:layout_height="96dp"
+                android:src="@mipmap/ic_launcher_round"
+                android:contentDescription="Logo" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:text="VELORA IPTV"
+                android:textColor="#FFFFFF"
+                android:textSize="26sp"
+                android:letterSpacing="0.12" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:text="Xtream Codes API girişi"
+                android:textColor="#E6FFFFFF"
+                android:textSize="12sp" />
+
+            <Button
+                android:id="@+id/btnBack"
+                android:layout_width="wrap_content"
+                android:layout_height="40dp"
+                android:layout_marginTop="22dp"
+                android:minWidth="0dp"
+                android:paddingStart="18dp"
+                android:paddingEnd="18dp"
+                android:text="‹ Geri"
+                android:textSize="12sp"
+                android:backgroundTint="#40FFFFFF"
+                android:textColor="#FFFFFF" />
+        </LinearLayout>
+
+        <LinearLayout
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:layout_marginStart="12dp"
-            android:text="XTREAM API GİRİŞİ"
-            android:textColor="#F8FAFC"
-            android:textSize="18sp"
-            android:textStyle="bold" />
+            android:layout_weight="1.2"
+            android:orientation="vertical"
+            android:padding="24dp">
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="14dp"
+                android:text="Giriş Bilgilerinizi Girin"
+                android:textColor="#FFFFFF"
+                android:textSize="20sp" />
+
+            <EditText
+                android:id="@+id/etHost"
+                android:layout_width="match_parent"
+                android:layout_height="46dp"
+                android:layout_marginBottom="8dp"
+                android:background="@drawable/bg_login_field"
+                android:paddingStart="12dp"
+                android:paddingEnd="12dp"
+                android:hint="http://sunucu.com:8080"
+                android:textColor="#1B1230"
+                android:textColorHint="#8A7BA0"
+                android:textSize="14sp"
+                android:singleLine="true"
+                android:inputType="textUri" />
+
+            <EditText
+                android:id="@+id/etUser"
+                android:layout_width="match_parent"
+                android:layout_height="46dp"
+                android:layout_marginBottom="8dp"
+                android:background="@drawable/bg_login_field"
+                android:paddingStart="12dp"
+                android:paddingEnd="12dp"
+                android:hint="Kullanıcı adı"
+                android:textColor="#1B1230"
+                android:textColorHint="#8A7BA0"
+                android:textSize="14sp"
+                android:singleLine="true"
+                android:inputType="text" />
+
+            <EditText
+                android:id="@+id/etPass"
+                android:layout_width="match_parent"
+                android:layout_height="46dp"
+                android:layout_marginBottom="8dp"
+                android:background="@drawable/bg_login_field"
+                android:paddingStart="12dp"
+                android:paddingEnd="12dp"
+                android:hint="Şifre"
+                android:textColor="#1B1230"
+                android:textColorHint="#8A7BA0"
+                android:textSize="14sp"
+                android:singleLine="true"
+                android:inputType="textPassword" />
+
+            <TextView
+                android:id="@+id/tvError"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="8dp"
+                android:background="#CC3B0A1E"
+                android:padding="8dp"
+                android:textColor="#FFD6DE"
+                android:textSize="12sp"
+                android:visibility="gone" />
+
+            <Button
+                android:id="@+id/btnSaveXtream"
+                android:layout_width="match_parent"
+                android:layout_height="48dp"
+                android:background="@drawable/bg_login_button"
+                android:text="KULLANICI EKLE"
+                android:textColor="#111111"
+                android:textSize="14sp"
+                android:textStyle="bold" />
+
+            <Button
+                android:id="@+id/btnSaveAnyway"
+                android:layout_width="match_parent"
+                android:layout_height="40dp"
+                android:layout_marginTop="8dp"
+                android:text="Yine de kaydet"
+                android:textSize="12sp"
+                android:backgroundTint="#40FFFFFF"
+                android:textColor="#FFFFFF"
+                android:visibility="gone" />
+        </LinearLayout>
     </LinearLayout>
-
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:orientation="vertical"
-        android:background="@drawable/bg_hero_card"
-        android:padding="18dp">
-
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="Sunucu, kullanıcı adı ve şifre bilgilerini gir. Bilgiler önce sunucuda doğrulanır; sonra Canlı TV, film ve dizi listeleri çekilir."
-            android:textColor="#94A3B8"
-            android:textSize="13sp" />
-
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
-            android:text="SUNUCU ADRESİ"
-            android:textColor="#38BDF8"
-            android:textSize="11sp"
-            android:textStyle="bold" />
-
-        <EditText
-            android:id="@+id/etHost"
-            android:layout_width="match_parent"
-            android:layout_height="48dp"
-            android:layout_marginTop="6dp"
-            android:background="@drawable/bg_input"
-            android:paddingStart="14dp"
-            android:paddingEnd="14dp"
-            android:hint="http://panel.com:8080"
-            android:textColor="#FFFFFF"
-            android:textColorHint="#64748B"
-            android:textSize="14sp"
-            android:inputType="textUri"
-            android:singleLine="true" />
-
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="14dp"
-            android:text="KULLANICI ADI"
-            android:textColor="#38BDF8"
-            android:textSize="11sp"
-            android:textStyle="bold" />
-
-        <EditText
-            android:id="@+id/etUser"
-            android:layout_width="match_parent"
-            android:layout_height="48dp"
-            android:layout_marginTop="6dp"
-            android:background="@drawable/bg_input"
-            android:paddingStart="14dp"
-            android:paddingEnd="14dp"
-            android:hint="Kullanıcı adı"
-            android:textColor="#FFFFFF"
-            android:textColorHint="#64748B"
-            android:textSize="14sp"
-            android:inputType="text"
-            android:singleLine="true" />
-
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="14dp"
-            android:text="ŞİFRE"
-            android:textColor="#38BDF8"
-            android:textSize="11sp"
-            android:textStyle="bold" />
-
-        <EditText
-            android:id="@+id/etPass"
-            android:layout_width="match_parent"
-            android:layout_height="48dp"
-            android:layout_marginTop="6dp"
-            android:background="@drawable/bg_input"
-            android:paddingStart="14dp"
-            android:paddingEnd="14dp"
-            android:hint="Şifre"
-            android:textColor="#FFFFFF"
-            android:textColorHint="#64748B"
-            android:textSize="14sp"
-            android:inputType="textPassword"
-            android:singleLine="true" />
-
-        <TextView
-            android:id="@+id/tvError"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="14dp"
-            android:textColor="#F87171"
-            android:textSize="12sp"
-            android:visibility="gone" />
-
-        <Button
-            android:id="@+id/btnSaveXtream"
-            android:layout_width="match_parent"
-            android:layout_height="50dp"
-            android:layout_marginTop="20dp"
-            android:text="Kaydet ve Yükle"
-            android:textSize="14sp"
-            android:textStyle="bold"
-            android:backgroundTint="#0EA5E9"
-            android:textColor="#FFFFFF" />
-
-        <Button
-            android:id="@+id/btnSaveAnyway"
-            android:layout_width="match_parent"
-            android:layout_height="44dp"
-            android:layout_marginTop="8dp"
-            android:text="Yine de kaydet"
-            android:textSize="12sp"
-            android:backgroundTint="#1E293B"
-            android:textColor="#CBD5E1"
-            android:visibility="gone" />
-    </LinearLayout>
-
-</LinearLayout>
+</ScrollView>

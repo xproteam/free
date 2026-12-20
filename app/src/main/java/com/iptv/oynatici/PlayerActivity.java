@@ -26,10 +26,11 @@ import androidx.media3.common.MimeTypes;
 import androidx.media3.common.PlaybackException;
 import androidx.media3.common.Player;
 import androidx.media3.common.util.UnstableApi;
-import androidx.media3.datasource.DefaultHttpDataSource;
+import androidx.media3.datasource.okhttp.OkHttpDataSource;
 import androidx.media3.exoplayer.DefaultLoadControl;
 import androidx.media3.exoplayer.DefaultRenderersFactory;
 import androidx.media3.exoplayer.ExoPlayer;
+import androidx.media3.exoplayer.analytics.AnalyticsListener;
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector;
 import androidx.media3.ui.AspectRatioFrameLayout;
@@ -41,6 +42,9 @@ import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+
+import okhttp3.OkHttpClient;
 
 @UnstableApi
 public class PlayerActivity extends AppCompatActivity {
@@ -76,6 +80,24 @@ public class PlayerActivity extends AppCompatActivity {
     private int variantIndex = 0;
     private int reconnects = 0;
     private int resizeModeIndex = 0;
+    private int heavyDropEvents = 0;
+    private boolean dropWarned = false;
+
+    /** Kanal değiştirirken bağlantı havuzu yeniden kullanılsın diye paylaşılır. */
+    private static OkHttpClient httpClient;
+
+    private static synchronized OkHttpClient client() {
+        if (httpClient == null) {
+            httpClient = new OkHttpClient.Builder()
+                    .connectTimeout(15, TimeUnit.SECONDS)
+                    .readTimeout(30, TimeUnit.SECONDS)
+                    .followRedirects(true)
+                    .followSslRedirects(true)
+                    .retryOnConnectionFailure(true)
+                    .build();
+        }
+        return httpClient;
+    }
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final ExecutorService epgExecutor = Executors.newSingleThreadExecutor();
@@ -228,30 +250,38 @@ public class PlayerActivity extends AppCompatActivity {
     private void startPlayback() {
         if (player != null || current == null) return;
 
-        DefaultHttpDataSource.Factory httpFactory = new DefaultHttpDataSource.Factory()
-                .setUserAgent(Http.USER_AGENT)
-                .setConnectTimeoutMs(15_000)
-                .setReadTimeoutMs(30_000)
-                .setAllowCrossProtocolRedirects(true);
+        OkHttpDataSource.Factory httpFactory = new OkHttpDataSource.Factory(client())
+                .setUserAgent(Http.USER_AGENT);
 
+        // Yalnızca cihazın kendi (donanım) çözücüleri; yazılım çözücü yalnızca donanım yoksa devreye girer
         DefaultRenderersFactory renderers = new DefaultRenderersFactory(this)
-                .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER)
+                .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_OFF)
                 .setEnableDecoderFallback(true);
 
-        DefaultLoadControl loadControl = new DefaultLoadControl.Builder()
-                .setBufferDurationsMs(25_000, 90_000, 3_500, 6_000)
-                .setBackBuffer(10_000, true)
-                .setPrioritizeTimeOverSizeThresholds(true)
-                .build();
+        // Tampon profili: canlıda hızlı başlangıç, film/dizide (4K dahil) geniş ama bellekle sınırlı tampon.
+        boolean live = current.kind == StreamItem.Kind.LIVE;
+        DefaultLoadControl.Builder lc = new DefaultLoadControl.Builder()
+                .setPrioritizeTimeOverSizeThresholds(false); // bellek sınırı süreyi aşmasın (4K'da çökmeyi önler)
+        if (live) {
+            lc.setBufferDurationsMs(15_000, 50_000, 2_500, 5_000).setBackBuffer(0, false);
+        } else {
+            lc.setBufferDurationsMs(30_000, 90_000, 2_500, 5_000)
+                    .setTargetBufferBytes(150 * 1024 * 1024)
+                    .setBackBuffer(15_000, true);
+        }
+        DefaultLoadControl loadControl = lc.build();
 
         DefaultTrackSelector trackSelector = new DefaultTrackSelector(this);
-        trackSelector.setParameters(
-                trackSelector.buildUponParameters()
-                        .clearVideoSizeConstraints()
-                        .setAllowVideoMixedMimeTypeAdaptiveness(true)
-                        .setAllowAudioMixedMimeTypeAdaptiveness(true)
-                        .setSelectUndeterminedTextLanguage(true)
-        );
+        DefaultTrackSelector.Parameters.Builder pb = trackSelector.buildUponParameters();
+        pb.clearVideoSizeConstraints();
+        pb.setAllowVideoMixedMimeTypeAdaptiveness(true);
+        pb.setAllowAudioMixedMimeTypeAdaptiveness(true);
+        pb.setSelectUndeterminedTextLanguage(true);
+        if (Settings.limitToDisplay(this)) {
+            // Uyarlanabilir yayınlarda ekrandan büyük çözünürlüğü seçme: boşuna çözme yükü olmaz
+            pb.setViewportSizeToPhysicalDisplaySize(this, true);
+        }
+        trackSelector.setParameters(pb);
 
         player = new ExoPlayer.Builder(this, renderers)
                 .setMediaSourceFactory(new DefaultMediaSourceFactory(this).setDataSourceFactory(httpFactory))
@@ -267,6 +297,21 @@ public class PlayerActivity extends AppCompatActivity {
                 .build(), true);
         player.setVideoScalingMode(C.VIDEO_SCALING_MODE_SCALE_TO_FIT);
         player.addListener(playerListener);
+        player.addAnalyticsListener(new AnalyticsListener() {
+            @Override
+            public void onDroppedVideoFrames(AnalyticsListener.EventTime eventTime, int droppedFrames,
+                                             long elapsedMs) {
+                if (droppedFrames >= 15) {
+                    heavyDropEvents++;
+                    if (heavyDropEvents >= 3 && !dropWarned) {
+                        dropWarned = true;
+                        Toast.makeText(PlayerActivity.this,
+                                "Görüntü takılıyor. «Ses/Altyazı → Video kalitesi» menüsünden "
+                                        + "daha düşük çözünürlük seçebilirsin.", Toast.LENGTH_LONG).show();
+                    }
+                }
+            }
+        });
         playerView.setPlayer(player);
 
         loadCurrent();
@@ -299,6 +344,8 @@ public class PlayerActivity extends AppCompatActivity {
             return;
         }
 
+        heavyDropEvents = 0;
+        dropWarned = false;
         tvTitle.setText(current.name);
         tvEpg.setText("");
         tvEpg.setVisibility(View.GONE);

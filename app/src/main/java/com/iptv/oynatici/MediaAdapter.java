@@ -10,11 +10,13 @@ import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.bumptech.glide.Glide;
+import com.bumptech.glide.load.DecodeFormat;
 import com.bumptech.glide.load.engine.DiskCacheStrategy;
 
 import java.util.ArrayList;
 import java.util.List;
 
+/** Hem satır (canlı TV, bölümler) hem afiş ızgarası (film, dizi) görünümü için ortak adaptör. */
 public class MediaAdapter extends RecyclerView.Adapter<MediaAdapter.MediaViewHolder> {
 
     public interface Listener {
@@ -23,13 +25,23 @@ public class MediaAdapter extends RecyclerView.Adapter<MediaAdapter.MediaViewHol
         void onFavoriteToggle(StreamItem item);
     }
 
+    public static final int STYLE_ROW = 0;      // satır: bölümler, favoriler, arama
+    public static final int STYLE_POSTER = 1;   // afiş ızgarası: film, dizi
+    public static final int STYLE_CHANNEL = 2;  // logolu kanal kartı ızgarası
+
     private List<StreamItem> items = new ArrayList<>();
     private final Listener listener;
-    private Favorites favorites; // null ise yıldız gizlenir
+    private final int style;
+    private Favorites favorites; // null ise kalp gizlenir
 
     public MediaAdapter(Favorites favorites, Listener listener) {
+        this(favorites, listener, STYLE_ROW);
+    }
+
+    public MediaAdapter(Favorites favorites, Listener listener, int style) {
         this.favorites = favorites;
         this.listener = listener;
+        this.style = style;
     }
 
     public void setFavorites(Favorites favorites) {
@@ -50,7 +62,9 @@ public class MediaAdapter extends RecyclerView.Adapter<MediaAdapter.MediaViewHol
     @NonNull
     @Override
     public MediaViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
-        View v = LayoutInflater.from(parent.getContext()).inflate(R.layout.item_media, parent, false);
+        int layout = style == STYLE_POSTER ? R.layout.item_poster
+                : (style == STYLE_CHANNEL ? R.layout.item_channel : R.layout.item_media);
+        View v = LayoutInflater.from(parent.getContext()).inflate(layout, parent, false);
         return new MediaViewHolder(v);
     }
 
@@ -59,6 +73,86 @@ public class MediaAdapter extends RecyclerView.Adapter<MediaAdapter.MediaViewHol
         final StreamItem item = items.get(position);
         holder.tvTitle.setText(item.name);
 
+        if (style == STYLE_POSTER) {
+            bindPoster(holder, item);
+        } else if (style == STYLE_CHANNEL) {
+            bindChannel(holder, item);
+        } else {
+            bindRow(holder, item);
+        }
+
+        if (favorites == null) {
+            holder.tvFav.setVisibility(View.GONE);
+        } else {
+            holder.tvFav.setVisibility(View.VISIBLE);
+            boolean fav = favorites.contains(item);
+            boolean row = style == STYLE_ROW;
+            holder.tvFav.setText(fav ? "♥" : (row ? "☆" : "♡"));
+            holder.tvFav.setTextColor(fav ? (row ? 0xFFFACC15 : 0xFFF43F5E)
+                    : (row ? 0xFF64748B : 0xFFFFFFFF));
+        }
+
+        holder.itemView.setOnClickListener(v -> {
+            if (listener != null) listener.onItemClick(item);
+        });
+
+        holder.tvFav.setOnClickListener(v -> {
+            int pos = holder.getBindingAdapterPosition();
+            if (pos == RecyclerView.NO_POSITION || pos >= items.size()) return;
+            StreamItem target = items.get(pos);
+            if (listener != null) listener.onFavoriteToggle(target);
+            // Dinleyici listeyi değiştirmiş olabilir (favori görünümü); sınırı yeniden kontrol et
+            if (pos < items.size() && items.get(pos) == target) {
+                notifyItemChanged(pos);
+            }
+        });
+    }
+
+    private void bindPoster(MediaViewHolder holder, StreamItem item) {
+        Glide.with(holder.ivLogo.getContext()).clear(holder.ivLogo);
+        String icon = item.icon.trim();
+        if (!icon.isEmpty()) {
+            Glide.with(holder.ivLogo.getContext())
+                    .load(icon)
+                    .format(DecodeFormat.PREFER_RGB_565) // ızgarada bellek kullanımını yarıya indirir
+                    .diskCacheStrategy(DiskCacheStrategy.ALL)
+                    .placeholder(R.drawable.bg_poster_placeholder)
+                    .error(R.drawable.bg_poster_placeholder)
+                    .override(300, 450)
+                    .centerCrop()
+                    .into(holder.ivLogo);
+        } else {
+            holder.ivLogo.setImageResource(R.drawable.bg_poster_placeholder);
+        }
+
+        if (holder.tvBadge != null) {
+            String r = item.rating.trim();
+            if (!r.isEmpty() && !"0".equals(r) && !"0.0".equals(r)) {
+                holder.tvBadge.setText(r);
+                holder.tvBadge.setVisibility(View.VISIBLE);
+            } else {
+                holder.tvBadge.setVisibility(View.GONE);
+            }
+        }
+    }
+
+    private void bindChannel(MediaViewHolder holder, StreamItem item) {
+        Glide.with(holder.ivLogo.getContext()).clear(holder.ivLogo);
+        String icon = item.icon.trim();
+        if (!icon.isEmpty()) {
+            Glide.with(holder.ivLogo.getContext())
+                    .load(icon)
+                    .diskCacheStrategy(DiskCacheStrategy.ALL)
+                    .error(R.mipmap.ic_launcher_round)
+                    .override(200, 200)
+                    .fitCenter()
+                    .into(holder.ivLogo);
+        } else {
+            holder.ivLogo.setImageResource(R.mipmap.ic_launcher_round);
+        }
+    }
+
+    private void bindRow(MediaViewHolder holder, StreamItem item) {
         if (item.kind == StreamItem.Kind.LIVE) {
             holder.accentBar.setBackgroundColor(0xFF10B981);
             holder.tvBadge.setText("CANLI");
@@ -89,6 +183,7 @@ public class MediaAdapter extends RecyclerView.Adapter<MediaAdapter.MediaViewHol
             } else {
                 Glide.with(holder.ivLogo.getContext())
                         .load(icon)
+                        .format(DecodeFormat.PREFER_RGB_565)
                         .diskCacheStrategy(DiskCacheStrategy.ALL)
                         .placeholder(R.drawable.bg_logo_placeholder)
                         .error(R.mipmap.ic_launcher_round)
@@ -116,30 +211,6 @@ public class MediaAdapter extends RecyclerView.Adapter<MediaAdapter.MediaViewHol
             meta.append("ID: ").append(item.id);
         }
         holder.tvMeta.setText(meta.toString());
-
-        if (favorites == null) {
-            holder.tvFav.setVisibility(View.GONE);
-        } else {
-            holder.tvFav.setVisibility(View.VISIBLE);
-            boolean fav = favorites.contains(item);
-            holder.tvFav.setText(fav ? "★" : "☆");
-            holder.tvFav.setTextColor(fav ? 0xFFFACC15 : 0xFF64748B);
-        }
-
-        holder.itemView.setOnClickListener(v -> {
-            if (listener != null) listener.onItemClick(item);
-        });
-
-        holder.tvFav.setOnClickListener(v -> {
-            int pos = holder.getBindingAdapterPosition();
-            if (pos == RecyclerView.NO_POSITION || pos >= items.size()) return;
-            StreamItem target = items.get(pos);
-            if (listener != null) listener.onFavoriteToggle(target);
-            // Dinleyici listeyi değiştirmiş olabilir (favori sekmesi); sınırı yeniden kontrol et
-            if (pos < items.size() && items.get(pos) == target) {
-                notifyItemChanged(pos);
-            }
-        });
     }
 
     @Override
@@ -148,10 +219,10 @@ public class MediaAdapter extends RecyclerView.Adapter<MediaAdapter.MediaViewHol
     }
 
     static class MediaViewHolder extends RecyclerView.ViewHolder {
-        final View accentBar;
+        final View accentBar;   // yalnızca satır görünümünde
         final ImageView ivLogo;
         final TextView tvTitle;
-        final TextView tvMeta;
+        final TextView tvMeta;  // yalnızca satır görünümünde
         final TextView tvBadge;
         final TextView tvFav;
 

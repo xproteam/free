@@ -33,3 +33,12 @@
 - Kimlik bilgileri şifrelenmeden SharedPreferences'ta (uygulama alanında özel) tutulur.
 - Dizi bölümleri yalnızca Xtream kaynaklarında; M3U'daki diziler doğrudan bölüm olarak oynatılır.
 - Canlı TV için tam EPG tablosu (XMLTV) yok; Xtream "Şimdi/Sonra" bilgisi gösterilir.
+
+---
+# v6 değişiklikleri
+- Ana ekran Smarters Pro tarzı kutulara dönüştürüldü; liste ekranı kategori paneli + afiş ızgarası oldu (`MainActivity`, `BrowseActivity`)
+- Yükleme / önbellek mantığı ortak `Repository` sınıfına taşındı (ekranlar arasında paylaşılır)
+- Oynatıcı: OkHttp veri kaynağı, içerik türüne göre tampon profili, bellek sınırlı 4K tamponu, ekran çözünürlüğüne göre kalite sınırı, kare atlama uyarısı
+- Düzeltme: önceki sürümde `setPrioritizeTimeOverSizeThresholds(true)` 4K'da bellek taşmasına yol açabilirdi → kapatıldı
+- Önceki derleme hataları (Kotlin sürüm çakışması, `setBackBuffer`) bu pakete dahildir
+- Görünüm Smarters Pro'ya yaklaştırıldı: yatay düzen, çizgi ikonlar, parlama efektli zemin, tam boy Canlı TV kutusu, kanal logo ızgarası, kategori arama, mor-pembe giriş ekranı

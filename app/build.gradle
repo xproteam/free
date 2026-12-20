@@ -10,8 +10,8 @@ android {
         applicationId "com.iptv.oynatici"
         minSdk 21
         targetSdk 34
-        versionCode 5
-        versionName "5.0"
+        versionCode 6
+        versionName "6.0"
     }
 
     buildTypes {
@@ -45,4 +45,7 @@ dependencies {
     implementation 'androidx.media3:media3-exoplayer-hls:1.4.1'
     implementation 'androidx.media3:media3-exoplayer-dash:1.4.1'
     implementation 'androidx.media3:media3-ui:1.4.1'
+    // OkHttp: bağlantı havuzu / HTTP2 ile büyük (4K) dosyalarda daha kararlı akış
+    implementation 'androidx.media3:media3-datasource-okhttp:1.4.1'
+    implementation 'com.squareup.okhttp3:okhttp:4.12.0'
 }
