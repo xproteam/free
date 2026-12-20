@@ -24,4 +24,23 @@ public final class Settings {
     public static void setLimitToDisplay(Context c, boolean value) {
         sp(c).edit().putBoolean(KEY_LIMIT_DISPLAY, value).apply();
     }
+
+    private static final String KEY_LAST = "last_played";
+
+    /** «kaynakAnahtarı#favKey» biçiminde son izlenen kanal/film. */
+    public static String lastPlayed(Context c) {
+        return sp(c).getString(KEY_LAST, "");
+    }
+
+    public static void setLastPlayed(Context c, String value) {
+        sp(c).edit().putString(KEY_LAST, value).apply();
+    }
+
+    public static boolean autoStart(Context c) {
+        return sp(c).getBoolean("auto_start", false);
+    }
+
+    public static void setAutoStart(Context c, boolean v) {
+        sp(c).edit().putBoolean("auto_start", v).apply();
+    }
 }

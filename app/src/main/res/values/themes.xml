@@ -1,21 +1,53 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Uygulama her zaman koyu tema kullanır; açık sistem temasında okunmaz metin sorunu olmaz. -->
+    <!-- Uygulama her zaman koyu temadır; sistem diyalogları da aynı koyu/yuvarlak görünümü kullanır. -->
     <style name="AppTheme" parent="Theme.AppCompat.NoActionBar">
-        <item name="android:windowBackground">#070A10</item>
-        <item name="android:statusBarColor">#070A10</item>
-        <item name="android:navigationBarColor">#070A10</item>
-        <item name="colorAccent">#10B981</item>
-        <item name="colorPrimary">#0EA5E9</item>
-        <item name="colorPrimaryDark">#070A10</item>
-        <item name="android:textColorPrimary">#F8FAFC</item>
-        <item name="android:textColorSecondary">#94A3B8</item>
+        <item name="android:windowBackground">@color/bg_deep</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowDrawsSystemBarBackgrounds">true</item>
+        <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
+        <item name="colorAccent">@color/accent</item>
+        <item name="colorPrimary">@color/accent_soft</item>
+        <item name="colorPrimaryDark">@color/bg_deep</item>
+        <item name="colorControlActivated">@color/accent</item>
+        <item name="android:textColorPrimary">@color/text_primary</item>
+        <item name="android:textColorSecondary">@color/text_secondary</item>
+        <item name="android:textColorHint">@color/text_hint</item>
+        <item name="alertDialogTheme">@style/AppAlertDialog</item>
     </style>
 
     <style name="PlayerTheme" parent="Theme.AppCompat.NoActionBar">
         <item name="android:windowBackground">#000000</item>
-        <item name="android:statusBarColor">#00000000</item>
-        <item name="android:navigationBarColor">#00000000</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
         <item name="android:windowFullscreen">true</item>
+        <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
+        <item name="colorAccent">@color/accent</item>
+        <item name="alertDialogTheme">@style/AppAlertDialog</item>
+    </style>
+
+    <!-- Gri sistem kutusu yerine uygulamanın koyu, yuvarlak köşeli diyaloğu -->
+    <style name="AppAlertDialog" parent="Theme.AppCompat.Dialog.Alert">
+        <item name="android:windowBackground">@drawable/bg_dialog</item>
+        <item name="android:windowMinWidthMajor">50%</item>
+        <item name="android:windowMinWidthMinor">80%</item>
+        <item name="android:colorBackgroundFloating">@color/surface</item>
+        <item name="android:textColorPrimary">@color/text_primary</item>
+        <item name="android:textColorSecondary">@color/text_secondary</item>
+        <item name="android:textColorHint">@color/text_hint</item>
+        <item name="colorAccent">@color/accent</item>
+        <item name="buttonBarButtonStyle">@style/AppDialogButton</item>
+        <item name="buttonBarPositiveButtonStyle">@style/AppDialogButton</item>
+        <item name="buttonBarNegativeButtonStyle">@style/AppDialogButton</item>
+        <item name="buttonBarNeutralButtonStyle">@style/AppDialogButton</item>
+    </style>
+
+    <style name="AppDialogButton" parent="Widget.AppCompat.Button.ButtonBar.AlertDialog">
+        <item name="android:textColor">@color/accent</item>
+    </style>
+
+    <style name="AppSwitch" parent="Theme.AppCompat">
+        <item name="colorControlActivated">@color/accent</item>
     </style>
 </resources>

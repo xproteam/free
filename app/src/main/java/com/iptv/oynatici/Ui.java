@@ -40,6 +40,12 @@ public final class Ui {
      * kadar artırılır. Böylece içerik çentiğin altında kalmaz ama kenarda siyahlık da oluşmaz.
      */
     public static void applySafeInsets(final View root) {
+        applySafeInsets(root, true, true, true, true);
+    }
+
+    /** Yalnızca seçilen kenarlara güvenli alan boşluğu ekler (örn. sağdan açılan panel). */
+    public static void applySafeInsets(final View root, final boolean left, final boolean top,
+                                       final boolean right, final boolean bottom) {
         final int l = root.getPaddingLeft();
         final int t = root.getPaddingTop();
         final int r = root.getPaddingRight();
@@ -48,7 +54,8 @@ public final class Ui {
             Insets safe = insets.getInsets(WindowInsetsCompat.Type.systemBars()
                     | WindowInsetsCompat.Type.displayCutout());
             Insets ime = insets.getInsets(WindowInsetsCompat.Type.ime());
-            v.setPadding(l + safe.left, t + safe.top, r + safe.right, b + Math.max(safe.bottom, ime.bottom));
+            v.setPadding(l + (left ? safe.left : 0), t + (top ? safe.top : 0),
+                    r + (right ? safe.right : 0), b + (bottom ? Math.max(safe.bottom, ime.bottom) : 0));
             return insets;
         });
         ViewCompat.requestApplyInsets(root);

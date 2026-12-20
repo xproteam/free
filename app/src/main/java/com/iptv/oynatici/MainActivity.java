@@ -3,6 +3,8 @@ package com.iptv.oynatici;
 import android.content.Intent;
 import android.os.Bundle;
 import android.view.View;
+import java.util.ArrayList;
+import java.util.List;
 import android.widget.ProgressBar;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -22,6 +24,10 @@ public class MainActivity extends BaseActivity {
     private TextView tvStatus;
     private TextView tvAccount;
     private ProgressBar progressBar;
+    private boolean freshLaunch;
+    private TextView tvResume;
+    private StreamItem resumeItem;
+    private ContentBundle resumeBundle;
 
     private final ActivityResultLauncher<Intent> loginLauncher = registerForActivityResult(
             new ActivityResultContracts.StartActivityForResult(),
@@ -48,6 +54,9 @@ public class MainActivity extends BaseActivity {
         tvStatus = findViewById(R.id.tvStatus);
         tvAccount = findViewById(R.id.tvAccount);
         progressBar = findViewById(R.id.progressBar);
+        freshLaunch = savedInstanceState == null;
+        tvResume = findViewById(R.id.tvResume);
+        tvResume.setOnClickListener(v -> playResume());
 
         findViewById(R.id.tileLive).setOnClickListener(v -> openBrowse(BrowseActivity.MODE_LIVE));
         findViewById(R.id.tileMovies).setOnClickListener(v -> openBrowse(BrowseActivity.MODE_VOD));
@@ -77,6 +86,7 @@ public class MainActivity extends BaseActivity {
     @Override
     protected void onStart() {
         super.onStart();
+        resumeBundle = null; // oynatıcıdan dönünce «Devam et» yeniden hesaplansın
         repo.addListener(repoListener);
         updateUi();
     }
@@ -125,6 +135,7 @@ public class MainActivity extends BaseActivity {
             label += "   " + d.accountInfo;
         }
         tvAccount.setText(label);
+        updateResume(d, acc);
 
         if (repo.isLoading()) {
             progressBar.setVisibility(View.VISIBLE);
@@ -156,5 +167,52 @@ public class MainActivity extends BaseActivity {
     /** Gri sistem diyaloğu yerine uygulamanın kendi tam ekran «Kaynak ekle / Hesap» sayfası. */
     private void showSourceChooser() {
         loginLauncher.launch(new Intent(this, SourcesActivity.class));
+    }
+
+    // ------------------------------------------------------------ Devam et (son izlenen)
+
+    private void updateResume(ContentBundle d, Account acc) {
+        if (d != resumeBundle) {
+            resumeBundle = d;
+            resumeItem = findLastPlayed(d, acc);
+        }
+        if (resumeItem == null) {
+            tvResume.setVisibility(View.GONE);
+        } else {
+            tvResume.setText("▶  Devam: " + resumeItem.name);
+            tvResume.setVisibility(View.VISIBLE);
+            if (freshLaunch && Settings.autoStart(this)) {
+                freshLaunch = false;
+                playResume(); // «Açılışta son yayını aç» ayarı
+            }
+        }
+    }
+
+    private StreamItem findLastPlayed(ContentBundle d, Account acc) {
+        if (d.total() == 0 || !acc.hasSource()) return null;
+        String saved = Settings.lastPlayed(this);
+        String prefix = acc.cacheKey() + "#";
+        if (!saved.startsWith(prefix)) return null;
+        String fk = saved.substring(prefix.length());
+        for (StreamItem it : d.liveItems) if (it.favKey().equals(fk)) return it;
+        for (StreamItem it : d.vodItems) if (it.favKey().equals(fk)) return it;
+        return null;
+    }
+
+    private void playResume() {
+        if (resumeItem == null) return;
+        List<StreamItem> queue = new ArrayList<>();
+        int start = 0;
+        if (resumeItem.kind == StreamItem.Kind.LIVE) {
+            for (StreamItem s : repo.getData().liveItems) {
+                if (!s.categoryId.equals(resumeItem.categoryId)) continue;
+                if (s == resumeItem) start = queue.size();
+                queue.add(s);
+            }
+        } else {
+            queue.add(resumeItem);
+        }
+        PlaybackQueue.set(queue, start);
+        startActivity(new Intent(this, PlayerActivity.class));
     }
 }

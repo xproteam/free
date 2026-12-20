@@ -1,4 +1,4 @@
-# Velora IPTV v6.1
+# Kaplan Player v6.1
 
 IPTV Smarters Pro tarzı Android IPTV oynatıcı (Java, Media3/ExoPlayer). Xtream Codes API ve M3U/M3U8 destekler.
 

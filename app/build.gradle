@@ -10,8 +10,8 @@ android {
         applicationId "com.iptv.oynatici"
         minSdk 21
         targetSdk 34
-        versionCode 8
-        versionName "7.0"
+        versionCode 10
+        versionName "6.4"
     }
 
     buildTypes {

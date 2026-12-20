@@ -43,4 +43,20 @@ public final class PlaybackQueue {
         index++;
         return true;
     }
+
+    public static synchronized int index() {
+        return index;
+    }
+
+    /** Kuyruğun kopyası (panel listeleri için). */
+    public static synchronized List<StreamItem> snapshot() {
+        return new ArrayList<>(items);
+    }
+
+    /** Doğrudan belirli sıraya atlar. */
+    public static synchronized boolean jump(int i) {
+        if (i < 0 || i >= items.size()) return false;
+        index = i;
+        return true;
+    }
 }

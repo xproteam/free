@@ -61,3 +61,11 @@
 - Xtream girişinde «Şifreyi göster» ve klavyeden «Bitti» ile giriş; klavye açılınca form kaymıyor (`adjustResize` + ime boşluğu).
 - «Önbelleği temizle» artık listeyi hemen yeniden indiriyor.
 - Oynatıcıda üst düğmeler çentiğin altında kalmıyor.
+
+---
+# v6.2 değişiklikleri
+- **Canlı TV kutusu** ana ekranda görünmüyordu (genişliği 0dp'ydi) → düzeltildi.
+- **Ana ekran yeniden tasarlandı:** büyük Canlı TV kartı, sağında Filmler/Diziler üst üste, en sağda dar Favoriler/Listeler/Ayarlar sütunu; filigran ikonlar, yuvarlak köşeler. Kanal/film kartları ve kategori seçimi yuvarlatıldı.
+- **Oynatıcı sıfırdan:** yazılı düğmeler yerine çizgi ikonlar (uzun basınca ipucu), geri/favori/rehber/liste/harici üstte; önceki/geri/oynat-duraklat/ileri/sonraki ortada; en-boy, ses, altyazı, kalite, hız, uyku zamanlayıcı, kilit altta.
+- **EPG (program rehberi):** canlı Xtream kanallarında "Şimdi/Sonra", ilerleme çubuğu ve yan panelde yaklaşan programlar. Ağ işi arka planda (2 iş parçacığı), 2 dk bellek önbelleği, aynı kanal için tek istek; kanal değişince eski cevap atılır. Kontroller gizliyken hiçbir saniyelik güncelleme çalışmaz.
+- **Yeni özellikler:** oynatıcıdan çıkmadan kanal/bölüm listesi paneli, favori düğmesi, oynatma hızı (film/dizi), uyku zamanlayıcı, ekran kilidi, kumandada ←/→ ile 10 sn atlama, dokununca kontrolleri aç/kapat.

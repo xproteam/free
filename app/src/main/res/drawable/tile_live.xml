@@ -3,14 +3,14 @@
     <item android:state_focused="true">
         <shape android:shape="rectangle">
             <gradient android:angle="270" android:startColor="#1F7F86" android:endColor="#24508C" />
-            <corners android:radius="14dp" />
+            <corners android:radius="20dp" />
             <stroke android:width="3dp" android:color="#E8EDF5" />
         </shape>
     </item>
     <item>
         <shape android:shape="rectangle">
             <gradient android:angle="270" android:startColor="#1F7F86" android:endColor="#24508C" />
-            <corners android:radius="14dp" />
+            <corners android:radius="20dp" />
         </shape>
     </item>
 </selector>

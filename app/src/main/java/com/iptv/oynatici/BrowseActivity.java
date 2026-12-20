@@ -21,9 +21,12 @@ import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.HashSet;
 
 /** Canlı TV / Filmler / Diziler / Favoriler: solda kategori paneli, sağda liste veya afiş ızgarası. */
 public class BrowseActivity extends BaseActivity
@@ -59,6 +62,14 @@ public class BrowseActivity extends BaseActivity
 
     private MediaAdapter itemsAdapter;
     private CategoryAdapter categoryAdapter;
+
+    private static final String[] SORT_LABELS = {"Sırala: Varsayılan", "Sırala: A → Z", "Sırala: Z → A", "Sırala: Puan"};
+    private int sortMode = 0;
+    private boolean hideAdult;
+    private Set<String> adultLive = new HashSet<>();
+    private Set<String> adultVod = new HashSet<>();
+    private Set<String> adultSeries = new HashSet<>();
+    private TextView btnSort;
 
     private String selectedCat = CAT_ALL;
     private final Handler handler = new Handler(Looper.getMainLooper());
@@ -98,6 +109,13 @@ public class BrowseActivity extends BaseActivity
         rvCategories = findViewById(R.id.rvCategories);
         sidebar = findViewById(R.id.sidebar);
 
+        btnSort = findViewById(R.id.btnSort);
+        btnSort.setText(SORT_LABELS[sortMode]);
+        btnSort.setOnClickListener(v -> {
+            sortMode = (sortMode + 1) % (style == MediaAdapter.STYLE_POSTER ? 4 : 3);
+            btnSort.setText(SORT_LABELS[sortMode]);
+            applyFilters();
+        });
         tvTitle.setText(titleForMode());
         btnBack.setOnClickListener(v -> finish());
 
@@ -165,6 +183,8 @@ public class BrowseActivity extends BaseActivity
             finish();
             return;
         }
+        hideAdult = ParentalLock.enabled(this);
+        refreshAdult();
         repo.loadInitial(); // süreç yeniden başlatıldıysa veriyi geri yükler
         buildCategories();
         applyFilters();
@@ -197,6 +217,7 @@ public class BrowseActivity extends BaseActivity
 
     private void onRepoChanged() {
         progress.setVisibility(repo.isLoading() ? View.VISIBLE : View.GONE);
+        refreshAdult();
         buildCategories();
         applyFilters(false);
     }
@@ -262,7 +283,9 @@ public class BrowseActivity extends BaseActivity
 
         Map<String, Integer> counts = new HashMap<>();
         int favCount = 0;
+        Set<String> skip = skipFor(mode);
         for (StreamItem it : pool) {
+            if (skip.contains(it.categoryId)) continue;
             Integer c = counts.get(it.categoryId);
             counts.put(it.categoryId, c == null ? 1 : c + 1);
             if (favs.contains(it)) favCount++;
@@ -273,6 +296,7 @@ public class BrowseActivity extends BaseActivity
         list.add(new CategoryAdapter.Entry(CAT_FAV, "★ FAVORİLER", favCount));
         boolean selectedExists = CAT_ALL.equals(selectedCat) || CAT_FAV.equals(selectedCat);
         for (CategoryOption c : categoriesForMode()) {
+            if (skip.contains(c.id)) continue;
             Integer n = counts.get(c.id);
             if (n != null && n > 0) {
                 list.add(new CategoryAdapter.Entry(c.id, c.title, n));
@@ -310,20 +334,21 @@ public class BrowseActivity extends BaseActivity
 
         if (mode == Mode.ALL) {
             if (!q.isEmpty()) {
-                collect(repo.getData().liveItems, q, favs, false, "", out);
-                collect(repo.getData().vodItems, q, favs, false, "", out);
-                collect(repo.getData().seriesItems, q, favs, false, "", out);
+                collect(repo.getData().liveItems, q, favs, false, "", adultLive, out);
+                collect(repo.getData().vodItems, q, favs, false, "", adultVod, out);
+                collect(repo.getData().seriesItems, q, favs, false, "", adultSeries, out);
             }
         } else if (mode == Mode.FAV) {
-            collect(repo.getData().liveItems, q, favs, true, "", out);
-            collect(repo.getData().vodItems, q, favs, true, "", out);
-            collect(repo.getData().seriesItems, q, favs, true, "", out);
+            collect(repo.getData().liveItems, q, favs, true, "", adultLive, out);
+            collect(repo.getData().vodItems, q, favs, true, "", adultVod, out);
+            collect(repo.getData().seriesItems, q, favs, true, "", adultSeries, out);
         } else {
             boolean onlyFav = CAT_FAV.equals(selectedCat);
             String cat = (CAT_ALL.equals(selectedCat) || onlyFav) ? "" : selectedCat;
-            collect(poolForMode(), q, favs, onlyFav, cat, out);
+            collect(poolForMode(), q, favs, onlyFav, cat, skipFor(mode), out);
         }
 
+        sortList(out);
         itemsAdapter.setItems(out);
         if (resetScroll) rvItems.scrollToPosition(0);
         tvCount.setText(out.size() + " öğe");
@@ -346,11 +371,44 @@ public class BrowseActivity extends BaseActivity
         }
     }
 
+    private void sortList(List<StreamItem> out) {
+        if (sortMode == 1) {
+            Collections.sort(out, (a, b) -> a.name.compareToIgnoreCase(b.name));
+        } else if (sortMode == 2) {
+            Collections.sort(out, (a, b) -> b.name.compareToIgnoreCase(a.name));
+        } else if (sortMode == 3) {
+            Collections.sort(out, (a, b) -> Float.compare(ratingOf(b), ratingOf(a)));
+        }
+    }
+
+    private static float ratingOf(StreamItem it) {
+        try {
+            return Float.parseFloat(it.rating.trim().replace(',', '.'));
+        } catch (Exception e) {
+            return 0f;
+        }
+    }
+
+    private void refreshAdult() {
+        if (!hideAdult) return;
+        ContentBundle d = repo.getData();
+        adultLive = ParentalLock.adultIds(d.liveCategories);
+        adultVod = ParentalLock.adultIds(d.vodCategories);
+        adultSeries = ParentalLock.adultIds(d.seriesCategories);
+    }
+
+    private Set<String> skipFor(Mode m) {
+        if (m == Mode.VOD) return adultVod;
+        if (m == Mode.SERIES) return adultSeries;
+        return adultLive;
+    }
+
     private static void collect(List<StreamItem> pool, String q, Favorites favs, boolean onlyFav,
-                                String categoryId, List<StreamItem> out) {
+                                String categoryId, Set<String> skipCats, List<StreamItem> out) {
         boolean anyCat = categoryId.isEmpty();
         for (StreamItem it : pool) {
             if (!anyCat && !categoryId.equals(it.categoryId)) continue;
+            if (!skipCats.isEmpty() && skipCats.contains(it.categoryId)) continue;
             if (onlyFav && !favs.contains(it)) continue;
             if (q.isEmpty() || it.searchKey.contains(q)) {
                 out.add(it);

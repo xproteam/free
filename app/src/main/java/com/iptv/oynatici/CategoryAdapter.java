@@ -62,7 +62,7 @@ public class CategoryAdapter extends RecyclerView.Adapter<CategoryAdapter.VH> {
         holder.tvName.setText(e.title);
         holder.tvCount.setText(String.valueOf(e.count));
         boolean selected = e.id.equals(selectedId);
-        holder.itemView.setBackgroundColor(selected ? 0xFF1F5F6E : 0x00000000);
+        holder.itemView.setBackgroundResource(selected ? R.drawable.bg_cat_selected : 0);
         holder.tvName.setTextColor(selected ? 0xFFFFFFFF : 0xFFC3CDDB);
         holder.tvCount.setTextColor(selected ? 0xFFFFFFFF : 0xFF7A869B);
         holder.itemView.setOnClickListener(v -> {

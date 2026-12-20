@@ -536,4 +536,101 @@ public final class XtreamApi {
             return fallback;
         }
     }
+
+    // ------------------------------------------------------------------ EPG
+
+    /** Canlı yayın için "Şimdi / Sonra" özetini döndürür; bilgi yoksa boş metin. */
+    public static String fetchEpgSummary(String host, String user, String pass, String streamId) {
+        try {
+            HttpURLConnection c = Http.open(
+                    apiUrl(host, user, pass, "get_short_epg", "stream_id=" + urlEncode(streamId) + "&limit=3"),
+                    8_000, 15_000);
+            String body = Http.readString(c, 2_000_000).trim();
+            JSONObject root = new JSONObject(body);
+            JSONArray list = root.optJSONArray("epg_listings");
+            if (list == null || list.length() == 0) return "";
+
+            long now = System.currentTimeMillis() / 1000L;
+            SimpleDateFormat hm = new SimpleDateFormat("HH:mm", Locale.ROOT);
+            String current = "";
+            String next = "";
+            for (int i = 0; i < list.length(); i++) {
+                JSONObject o = list.optJSONObject(i);
+                if (o == null) continue;
+                long start = parseLongSafe(cleanStr(o.optString("start_timestamp", "")));
+                long end = parseLongSafe(cleanStr(o.optString("stop_timestamp", "")));
+                String title = decodeEpgText(cleanStr(o.optString("title", "")));
+                if (title.isEmpty()) continue;
+                String span = (start > 0 && end > 0)
+                        ? " (" + hm.format(new Date(start * 1000L)) + "–" + hm.format(new Date(end * 1000L)) + ")"
+                        : "";
+                if (start > 0 && end > 0 && now >= start && now < end && current.isEmpty()) {
+                    current = "Şimdi: " + title + span;
+                } else if (start > now && next.isEmpty()) {
+                    next = "Sonra: " + title + span;
+                }
+            }
+            if (current.isEmpty() && !next.isEmpty()) {
+                return next;
+            }
+            if (!current.isEmpty() && !next.isEmpty()) {
+                return current + "   " + next;
+            }
+            return current;
+        } catch (Exception e) {
+            return "";
+        }
+    }
+
+    /** Bir canlı kanalın yaklaşan programları (başlangıca göre sıralı, bitmiş olanlar çıkarılır). */
+    public static List<EpgEntry> fetchEpgList(String host, String user, String pass, String streamId, int limit)
+            throws IOException {
+        HttpURLConnection c = Http.open(
+                apiUrl(host, user, pass, "get_short_epg",
+                        "stream_id=" + urlEncode(streamId) + "&limit=" + limit),
+                8_000, 15_000);
+        List<EpgEntry> out = new ArrayList<>();
+        try {
+            String body = Http.readString(c, 2_000_000).trim();
+            JSONObject root = new JSONObject(body);
+            JSONArray list = root.optJSONArray("epg_listings");
+            if (list == null) return out;
+            long now = System.currentTimeMillis() / 1000L;
+            for (int i = 0; i < list.length(); i++) {
+                JSONObject o = list.optJSONObject(i);
+                if (o == null) continue;
+                long start = parseLongSafe(cleanStr(o.optString("start_timestamp", "")));
+                long end = parseLongSafe(cleanStr(o.optString("stop_timestamp", "")));
+                String title = decodeEpgText(cleanStr(o.optString("title", "")));
+                String desc = decodeEpgText(cleanStr(o.optString("description", "")));
+                if (title.isEmpty() || start <= 0 || end <= start || end <= now) continue;
+                out.add(new EpgEntry(start, end, title, desc));
+            }
+            java.util.Collections.sort(out, (a, b) -> Long.compare(a.start, b.start));
+        } catch (org.json.JSONException e) {
+            throw new IOException("EPG verisi okunamadı");
+        } finally {
+            c.disconnect();
+        }
+        return out;
+    }
+
+    private static long parseLongSafe(String s) {
+        try {
+            return Long.parseLong(s);
+        } catch (NumberFormatException e) {
+            return 0L;
+        }
+    }
+
+    private static String decodeEpgText(String s) {
+        if (s.isEmpty()) return "";
+        try {
+            byte[] raw = Base64.decode(s, Base64.DEFAULT);
+            String decoded = new String(raw, UTF8).trim();
+            return decoded.isEmpty() ? s : decoded;
+        } catch (IllegalArgumentException e) {
+            return s;
+        }
+    }
 }
