@@ -130,9 +130,8 @@
 
         <LinearLayout
             android:id="@+id/tileLive"
-            android:layout_width="0dp"
+            android:layout_width="match_parent"
             android:layout_height="match_parent"
-            android:layout_weight="1"
             android:background="@drawable/tile_live"
             android:orientation="vertical"
             android:gravity="center"
