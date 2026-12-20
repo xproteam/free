@@ -10,7 +10,10 @@ import android.os.Looper;
 import android.view.KeyEvent;
 import android.view.View;
 import android.widget.Button;
+import android.widget.ImageButton;
 import android.widget.LinearLayout;
+import android.widget.ProgressBar;
+import android.widget.SeekBar;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -37,8 +40,6 @@ import androidx.media3.ui.TrackSelectionDialogBuilder;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 
 import okhttp3.OkHttpClient;
@@ -48,7 +49,9 @@ public class PlayerActivity extends AppCompatActivity {
 
     private static final int MAX_RECONNECTS = 3;
     private static final long RECONNECT_DELAY_MS = 2_000L;
-    private static final long EPG_REFRESH_MS = 60_000L;
+    private static final long CONTROLS_HIDE_DELAY_MS = 4_500L;
+    private static final long SEEK_STEP_MS = 10_000L;
+    private static final long PROGRESS_UPDATE_MS = 500L;
 
     /** Aynı yayını farklı biçimde denemek için (örn. .ts yerine .m3u8). */
     private static final class Variant {
@@ -62,12 +65,22 @@ public class PlayerActivity extends AppCompatActivity {
     }
 
     private PlayerView playerView;
+    private View controlsOverlay;
     private LinearLayout topOverlay;
+    private LinearLayout bottomOverlay;
+    private LinearLayout seekRow;
+    private ProgressBar loadingSpinner;
     private TextView tvTitle;
-    private TextView tvEpg;
+    private TextView tvLiveBadge;
     private TextView tvMessage;
-    private Button btnPrev;
-    private Button btnNext;
+    private TextView tvPosition;
+    private TextView tvDuration;
+    private SeekBar seekBar;
+    private ImageButton btnPrev;
+    private ImageButton btnRewind;
+    private ImageButton btnPlayPause;
+    private ImageButton btnForward;
+    private ImageButton btnNext;
 
     private ExoPlayer player;
     private Account account;
@@ -79,6 +92,8 @@ public class PlayerActivity extends AppCompatActivity {
     private int resizeModeIndex = 0;
     private int heavyDropEvents = 0;
     private boolean dropWarned = false;
+    private boolean controlsVisible = true;
+    private boolean isDraggingSeek = false;
 
     /** Kanal değiştirirken bağlantı havuzu yeniden kullanılsın diye paylaşılır. */
     private static OkHttpClient httpClient;
@@ -86,8 +101,8 @@ public class PlayerActivity extends AppCompatActivity {
     private static synchronized OkHttpClient client() {
         if (httpClient == null) {
             httpClient = new OkHttpClient.Builder()
-                    .connectTimeout(15, TimeUnit.SECONDS)
-                    .readTimeout(30, TimeUnit.SECONDS)
+                    .connectTimeout(12, TimeUnit.SECONDS)
+                    .readTimeout(25, TimeUnit.SECONDS)
                     .followRedirects(true)
                     .followSslRedirects(true)
                     .retryOnConnectionFailure(true)
@@ -97,7 +112,6 @@ public class PlayerActivity extends AppCompatActivity {
     }
 
     private final Handler handler = new Handler(Looper.getMainLooper());
-    private final ExecutorService epgExecutor = Executors.newSingleThreadExecutor();
 
     private final int[] resizeModes = {
             AspectRatioFrameLayout.RESIZE_MODE_FIT,
@@ -105,6 +119,18 @@ public class PlayerActivity extends AppCompatActivity {
             AspectRatioFrameLayout.RESIZE_MODE_ZOOM
     };
     private final String[] resizeLabels = {"Sığdır", "Doldur", "Yakınlaştır"};
+
+    private final Runnable hideControlsRunnable = () -> setControlsVisible(false);
+
+    private final Runnable progressRunnable = new Runnable() {
+        @Override
+        public void run() {
+            updateProgress();
+            if (controlsVisible && player != null && current != null && current.kind != StreamItem.Kind.LIVE) {
+                handler.postDelayed(this, PROGRESS_UPDATE_MS);
+            }
+        }
+    };
 
     private final Runnable retryRunnable = new Runnable() {
         @Override
@@ -118,28 +144,34 @@ public class PlayerActivity extends AppCompatActivity {
         }
     };
 
-    private final Runnable epgRunnable = new Runnable() {
-        @Override
-        public void run() {
-            fetchEpg();
-            handler.postDelayed(this, EPG_REFRESH_MS);
-        }
-    };
-
     private final Player.Listener playerListener = new Player.Listener() {
         @Override
         public void onPlayerError(PlaybackException error) {
+            loadingSpinner.setVisibility(View.GONE);
             handleError(error);
         }
 
         @Override
         public void onPlaybackStateChanged(int state) {
-            if (state == Player.STATE_READY) {
+            if (state == Player.STATE_BUFFERING) {
+                loadingSpinner.setVisibility(View.VISIBLE);
+            } else if (state == Player.STATE_READY) {
+                loadingSpinner.setVisibility(View.GONE);
                 reconnects = 0;
                 hideMessage();
+                updatePlayPauseIcon();
+                updateProgress();
             } else if (state == Player.STATE_ENDED) {
+                loadingSpinner.setVisibility(View.GONE);
                 onStreamEnded();
+            } else {
+                loadingSpinner.setVisibility(View.GONE);
             }
+        }
+
+        @Override
+        public void onIsPlayingChanged(boolean isPlaying) {
+            updatePlayPauseIcon();
         }
     };
 
@@ -161,33 +193,109 @@ public class PlayerActivity extends AppCompatActivity {
         }
 
         playerView = findViewById(R.id.playerView);
+        controlsOverlay = findViewById(R.id.controlsOverlay);
         topOverlay = findViewById(R.id.topOverlay);
-        // Video tam ekran kalır; yalnızca üst düğmeler çentiğin/kamera deliğinin altında kalmasın
+        bottomOverlay = findViewById(R.id.bottomOverlay);
+        seekRow = findViewById(R.id.seekRow);
+        loadingSpinner = findViewById(R.id.loadingSpinner);
         Ui.applySafeInsets(topOverlay);
+        Ui.applySafeInsets(bottomOverlay);
+
         tvTitle = findViewById(R.id.tvPlayingTitle);
-        tvEpg = findViewById(R.id.tvEpg);
+        tvLiveBadge = findViewById(R.id.tvLiveBadge);
         tvMessage = findViewById(R.id.tvMessage);
+        tvPosition = findViewById(R.id.tvPosition);
+        tvDuration = findViewById(R.id.tvDuration);
+        seekBar = findViewById(R.id.seekBar);
+
         btnPrev = findViewById(R.id.btnPrev);
+        btnRewind = findViewById(R.id.btnRewind);
+        btnPlayPause = findViewById(R.id.btnPlayPause);
+        btnForward = findViewById(R.id.btnForward);
         btnNext = findViewById(R.id.btnNext);
-        Button btnBack = findViewById(R.id.btnBack);
+
+        View btnExit = findViewById(R.id.btnExit);
         final Button btnAspect = findViewById(R.id.btnAspect);
         Button btnTracks = findViewById(R.id.btnTracks);
         Button btnExternal = findViewById(R.id.btnExternal);
 
-        btnBack.setOnClickListener(v -> finish());
-        btnPrev.setOnClickListener(v -> zap(-1));
-        btnNext.setOnClickListener(v -> zap(1));
-        btnTracks.setOnClickListener(v -> showTrackMenu());
+        // Ekrana dokununca kontrolleri aç / kapat
+        playerView.setOnClickListener(v -> toggleControls());
+        controlsOverlay.setOnClickListener(v -> toggleControls());
+
+        btnExit.setOnClickListener(v -> finish());
+        btnPrev.setOnClickListener(v -> {
+            zap(-1);
+            scheduleAutoHide();
+        });
+        btnNext.setOnClickListener(v -> {
+            zap(1);
+            scheduleAutoHide();
+        });
+        btnRewind.setOnClickListener(v -> {
+            seekBy(-SEEK_STEP_MS);
+            scheduleAutoHide();
+        });
+        btnForward.setOnClickListener(v -> {
+            seekBy(SEEK_STEP_MS);
+            scheduleAutoHide();
+        });
+        btnPlayPause.setOnClickListener(v -> {
+            if (player != null) {
+                if (player.isPlaying()) {
+                    player.pause();
+                } else {
+                    player.play();
+                }
+                updatePlayPauseIcon();
+            }
+            scheduleAutoHide();
+        });
+        btnTracks.setOnClickListener(v -> {
+            handler.removeCallbacks(hideControlsRunnable);
+            showTrackMenu();
+        });
         btnExternal.setOnClickListener(v -> openExternalPlayer());
         btnAspect.setOnClickListener(v -> {
             resizeModeIndex = (resizeModeIndex + 1) % resizeModes.length;
             playerView.setResizeMode(resizeModes[resizeModeIndex]);
             btnAspect.setText(resizeLabels[resizeModeIndex]);
+            scheduleAutoHide();
         });
 
-        playerView.setControllerShowTimeoutMs(4000);
-        playerView.setControllerVisibilityListener((PlayerView.ControllerVisibilityListener) visibility ->
-                topOverlay.setVisibility(visibility == View.VISIBLE ? View.VISIBLE : View.GONE));
+        seekBar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override
+            public void onProgressChanged(SeekBar bar, int progress, boolean fromUser) {
+                if (fromUser && player != null) {
+                    long dur = player.getDuration();
+                    if (dur > 0 && dur != C.TIME_UNSET) {
+                        long target = (dur * progress) / 1000L;
+                        tvPosition.setText(formatTime(target));
+                    }
+                }
+            }
+
+            @Override
+            public void onStartTrackingTouch(SeekBar bar) {
+                isDraggingSeek = true;
+                handler.removeCallbacks(hideControlsRunnable);
+            }
+
+            @Override
+            public void onStopTrackingTouch(SeekBar bar) {
+                isDraggingSeek = false;
+                if (player != null) {
+                    long dur = player.getDuration();
+                    if (dur > 0 && dur != C.TIME_UNSET) {
+                        long target = (dur * bar.getProgress()) / 1000L;
+                        player.seekTo(target);
+                    }
+                }
+                scheduleAutoHide();
+            }
+        });
+
+        setControlsVisible(true);
     }
 
     @Override
@@ -227,7 +335,6 @@ public class PlayerActivity extends AppCompatActivity {
     protected void onDestroy() {
         super.onDestroy();
         handler.removeCallbacksAndMessages(null);
-        epgExecutor.shutdownNow();
     }
 
     @Override
@@ -240,6 +347,77 @@ public class PlayerActivity extends AppCompatActivity {
 
     private void enableImmersiveFullscreen() {
         Ui.hideSystemBars(getWindow());
+    }
+
+    // ------------------------------------------------------------------ kontrol arayüzü
+
+    private void toggleControls() {
+        setControlsVisible(!controlsVisible);
+    }
+
+    private void setControlsVisible(boolean visible) {
+        controlsVisible = visible;
+        controlsOverlay.setVisibility(visible ? View.VISIBLE : View.GONE);
+        handler.removeCallbacks(hideControlsRunnable);
+        handler.removeCallbacks(progressRunnable);
+        if (visible) {
+            updatePlayPauseIcon();
+            updateProgress();
+            if (current != null && current.kind != StreamItem.Kind.LIVE) {
+                handler.postDelayed(progressRunnable, PROGRESS_UPDATE_MS);
+            }
+            scheduleAutoHide();
+        }
+    }
+
+    private void scheduleAutoHide() {
+        handler.removeCallbacks(hideControlsRunnable);
+        if (controlsVisible) {
+            handler.postDelayed(hideControlsRunnable, CONTROLS_HIDE_DELAY_MS);
+        }
+    }
+
+    private void updatePlayPauseIcon() {
+        if (btnPlayPause == null) return;
+        boolean playing = player != null && player.getPlayWhenReady() && player.getPlaybackState() != Player.STATE_ENDED;
+        btnPlayPause.setImageResource(playing ? R.drawable.ic_pause : R.drawable.ic_play);
+    }
+
+    private void seekBy(long deltaMs) {
+        if (player == null || current == null || current.kind == StreamItem.Kind.LIVE) return;
+        long dur = player.getDuration();
+        long target = Math.max(0L, player.getCurrentPosition() + deltaMs);
+        if (dur != C.TIME_UNSET && dur > 0) {
+            target = Math.min(target, dur);
+        }
+        player.seekTo(target);
+        updateProgress();
+    }
+
+    private void updateProgress() {
+        if (player == null || isDraggingSeek || current == null || current.kind == StreamItem.Kind.LIVE) return;
+        long pos = Math.max(0L, player.getCurrentPosition());
+        long dur = player.getDuration();
+        tvPosition.setText(formatTime(pos));
+        if (dur != C.TIME_UNSET && dur > 0) {
+            tvDuration.setText(formatTime(dur));
+            int p = (int) ((pos * 1000L) / dur);
+            seekBar.setProgress(Math.max(0, Math.min(1000, p)));
+        } else {
+            tvDuration.setText("--:--");
+            seekBar.setProgress(0);
+        }
+    }
+
+    private static String formatTime(long ms) {
+        long totalSec = Math.max(0L, ms / 1000L);
+        long s = totalSec % 60L;
+        long m = (totalSec / 60L) % 60L;
+        long h = totalSec / 3600L;
+        if (h > 0) {
+            return String.format(Locale.ROOT, "%d:%02d:%02d", h, m, s);
+        }
+        return String.format(Locale.ROOT, "%02d:%02d", m, s);
     }
 
     // ------------------------------------------------------------------ oynatıcı kurulum / bitiş
@@ -255,18 +433,18 @@ public class PlayerActivity extends AppCompatActivity {
                 .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_OFF)
                 .setEnableDecoderFallback(true);
 
-        // Tampon profili: canlıda hızlı başlangıç, film/dizide (4K dahil) geniş ama bellekle sınırlı tampon.
         boolean live = current.kind == StreamItem.Kind.LIVE;
         DefaultLoadControl.Builder lc = new DefaultLoadControl.Builder()
-                .setPrioritizeTimeOverSizeThresholds(false); // bellek sınırı süreyi aşmasın (4K'da çökmeyi önler)
+                .setPrioritizeTimeOverSizeThresholds(false);
         if (live) {
-            lc.setBufferDurationsMs(15_000, 50_000, 2_500, 5_000).setBackBuffer(0, false);
+            // Canlı yayında hızlı açılış ve düşük gecikme
+            lc.setBufferDurationsMs(10_000, 35_000, 1_500, 3_500).setBackBuffer(0, false);
         } else {
-            lc.setBufferDurationsMs(30_000, 90_000, 2_500, 5_000)
-                    .setTargetBufferBytes(150 * 1024 * 1024)
-                    .setBackBuffer(15_000, true);
+            // Film/dizi (4K dahil) için kararlı ama bellek dostu tampon
+            lc.setBufferDurationsMs(25_000, 75_000, 2_000, 4_500)
+                    .setTargetBufferBytes(120 * 1024 * 1024)
+                    .setBackBuffer(10_000, true);
         }
-        DefaultLoadControl loadControl = lc.build();
 
         DefaultTrackSelector trackSelector = new DefaultTrackSelector(this);
         DefaultTrackSelector.Parameters.Builder pb = trackSelector.buildUponParameters();
@@ -275,7 +453,6 @@ public class PlayerActivity extends AppCompatActivity {
         pb.setAllowAudioMixedMimeTypeAdaptiveness(true);
         pb.setSelectUndeterminedTextLanguage(true);
         if (Settings.limitToDisplay(this)) {
-            // Uyarlanabilir yayınlarda ekrandan büyük çözünürlüğü seçme: boşuna çözme yükü olmaz
             pb.setViewportSizeToPhysicalDisplaySize(this, true);
         }
         trackSelector.setParameters(pb);
@@ -283,7 +460,7 @@ public class PlayerActivity extends AppCompatActivity {
         player = new ExoPlayer.Builder(this, renderers)
                 .setMediaSourceFactory(new DefaultMediaSourceFactory(this).setDataSourceFactory(httpFactory))
                 .setTrackSelector(trackSelector)
-                .setLoadControl(loadControl)
+                .setLoadControl(lc.build())
                 .setHandleAudioBecomingNoisy(true)
                 .setWakeMode(C.WAKE_MODE_NETWORK)
                 .build();
@@ -303,7 +480,7 @@ public class PlayerActivity extends AppCompatActivity {
                     if (heavyDropEvents >= 3 && !dropWarned) {
                         dropWarned = true;
                         Toast.makeText(PlayerActivity.this,
-                                "Görüntü takılıyor. «Ses/Altyazı → Video kalitesi» menüsünden "
+                                "Görüntü takılıyor. «Ses / Altyazı → Video kalitesi» menüsünden "
                                         + "daha düşük çözünürlük seçebilirsin.", Toast.LENGTH_LONG).show();
                     }
                 }
@@ -317,7 +494,8 @@ public class PlayerActivity extends AppCompatActivity {
     private void stopPlayback() {
         saveResume();
         handler.removeCallbacks(retryRunnable);
-        handler.removeCallbacks(epgRunnable);
+        handler.removeCallbacks(progressRunnable);
+        handler.removeCallbacks(hideControlsRunnable);
         if (player != null) {
             player.removeListener(playerListener);
             playerView.setPlayer(null);
@@ -341,19 +519,24 @@ public class PlayerActivity extends AppCompatActivity {
             return;
         }
 
+        boolean live = current.kind == StreamItem.Kind.LIVE;
         heavyDropEvents = 0;
         dropWarned = false;
         tvTitle.setText(current.name);
-        tvEpg.setText("");
-        tvEpg.setVisibility(View.GONE);
+        tvLiveBadge.setVisibility(live ? View.VISIBLE : View.GONE);
+        btnRewind.setVisibility(live ? View.GONE : View.VISIBLE);
+        btnForward.setVisibility(live ? View.GONE : View.VISIBLE);
+        seekRow.setVisibility(live ? View.GONE : View.VISIBLE);
+
         updateNavButtons();
         buildVariants(url);
         variantIndex = 0;
         reconnects = 0;
         hideMessage();
+        loadingSpinner.setVisibility(View.VISIBLE);
         handler.removeCallbacks(retryRunnable);
         playVariant(true);
-        startEpgIfNeeded();
+        setControlsVisible(true);
     }
 
     private void buildVariants(String url) {
@@ -371,14 +554,12 @@ public class PlayerActivity extends AppCompatActivity {
 
         if (current.kind == StreamItem.Kind.LIVE && !lowerPath.endsWith(".m3u8")) {
             if (lowerPath.endsWith(".ts") && lowerPath.contains("/live/")) {
-                // Xtream canlı yayın: .ts olmazsa .m3u8 dene
                 String alt = path.substring(0, path.length() - 3) + ".m3u8" + query;
                 variants.add(new Variant(alt, MimeTypes.APPLICATION_M3U8));
             } else {
                 int slash = path.lastIndexOf('/');
                 String lastSegment = slash >= 0 ? path.substring(slash + 1) : path;
                 if (!lastSegment.contains(".")) {
-                    // Uzantısız adres: HLS olabilir
                     variants.add(new Variant(url, MimeTypes.APPLICATION_M3U8));
                 }
             }
@@ -443,13 +624,12 @@ public class PlayerActivity extends AppCompatActivity {
         }
 
         showMessage("Oynatılamadı (" + error.getErrorCodeName() + ").\n"
-                + "Yayın şu an kapalı olabilir. «VLC/Dış» ile deneyebilirsin.");
+                + "Yayın şu an kapalı olabilir. «VLC / Dış» ile deneyebilirsin.");
     }
 
     private void onStreamEnded() {
         if (current == null) return;
         if (current.kind == StreamItem.Kind.LIVE) {
-            // Canlı yayının bitmesi normal değildir: yeniden bağlan
             if (reconnects < MAX_RECONNECTS) {
                 reconnects++;
                 showMessage("Yayın kesildi, yeniden bağlanılıyor (" + reconnects + "/" + MAX_RECONNECTS + ")...");
@@ -462,11 +642,11 @@ public class PlayerActivity extends AppCompatActivity {
         }
         ResumeStore.clear(this, resumeKey());
         if (current.kind == StreamItem.Kind.SERIES && PlaybackQueue.moveNoWrap()) {
-            loadCurrent(); // sonraki bölüm
+            loadCurrent();
         }
     }
 
-    // ------------------------------------------------------------------ kanal değiştirme
+    // ------------------------------------------------------------------ kanal değiştirme ve kumanda
 
     private void zap(int delta) {
         if (!PlaybackQueue.move(delta)) return;
@@ -482,7 +662,7 @@ public class PlayerActivity extends AppCompatActivity {
 
     @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
-        if (event.getAction() == KeyEvent.ACTION_DOWN && playerView != null) {
+        if (event.getAction() == KeyEvent.ACTION_DOWN) {
             int k = event.getKeyCode();
             if (k == KeyEvent.KEYCODE_CHANNEL_UP || k == KeyEvent.KEYCODE_PAGE_UP) {
                 zap(1);
@@ -492,15 +672,36 @@ public class PlayerActivity extends AppCompatActivity {
                 zap(-1);
                 return true;
             }
-            boolean liveNoUi = current != null && current.kind == StreamItem.Kind.LIVE
-                    && !playerView.isControllerFullyVisible();
-            if (liveNoUi && k == KeyEvent.KEYCODE_DPAD_UP) {
-                zap(-1);
+            if (k == KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE) {
+                btnPlayPause.performClick();
                 return true;
             }
-            if (liveNoUi && k == KeyEvent.KEYCODE_DPAD_DOWN) {
-                zap(1);
+            if (k == KeyEvent.KEYCODE_MEDIA_FAST_FORWARD) {
+                seekBy(SEEK_STEP_MS);
+                setControlsVisible(true);
                 return true;
+            }
+            if (k == KeyEvent.KEYCODE_MEDIA_REWIND) {
+                seekBy(-SEEK_STEP_MS);
+                setControlsVisible(true);
+                return true;
+            }
+            if (!controlsVisible && (k == KeyEvent.KEYCODE_DPAD_CENTER || k == KeyEvent.KEYCODE_ENTER)) {
+                setControlsVisible(true);
+                return true;
+            }
+            if (!controlsVisible && current != null && current.kind == StreamItem.Kind.LIVE) {
+                if (k == KeyEvent.KEYCODE_DPAD_UP) {
+                    zap(-1);
+                    return true;
+                }
+                if (k == KeyEvent.KEYCODE_DPAD_DOWN) {
+                    zap(1);
+                    return true;
+                }
+            }
+            if (controlsVisible) {
+                scheduleAutoHide();
             }
         }
         return super.dispatchKeyEvent(event);
@@ -524,41 +725,6 @@ public class PlayerActivity extends AppCompatActivity {
         }
     }
 
-    // ------------------------------------------------------------------ EPG
-
-    private void startEpgIfNeeded() {
-        handler.removeCallbacks(epgRunnable);
-        boolean xtreamLive = current.kind == StreamItem.Kind.LIVE
-                && !current.hasDirectUrl()
-                && account.isXtream()
-                && account.hasXtreamCredentials();
-        if (xtreamLive) {
-            handler.post(epgRunnable);
-        }
-    }
-
-    private void fetchEpg() {
-        final StreamItem item = current;
-        if (item == null) return;
-        final Account acc = account;
-        try {
-            epgExecutor.execute(() -> {
-                final String summary = XtreamApi.fetchEpgSummary(acc.host, acc.user, acc.pass, item.id);
-                runOnUiThread(() -> {
-                    if (isFinishing() || isDestroyed() || item != current) return;
-                    if (summary.isEmpty()) {
-                        tvEpg.setVisibility(View.GONE);
-                    } else {
-                        tvEpg.setText(summary);
-                        tvEpg.setVisibility(View.VISIBLE);
-                    }
-                });
-            });
-        } catch (RuntimeException ignored) {
-            // yürütücü kapatılmış olabilir
-        }
-    }
-
     // ------------------------------------------------------------------ menüler ve mesajlar
 
     private void showTrackMenu() {
@@ -577,6 +743,7 @@ public class PlayerActivity extends AppCompatActivity {
                     Ui.show(new TrackSelectionDialogBuilder(this, labels[which], player, types[which])
                             .build());
                 })
+                .setOnDismissListener(d -> scheduleAutoHide())
                 .create();
         Ui.show(menu);
     }
