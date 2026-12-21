@@ -1,12 +1,16 @@
 package com.iptv.oynatici;
 
 import android.content.ActivityNotFoundException;
+import android.app.PictureInPictureParams;
 import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.content.res.Configuration;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.util.Rational;
 import android.media.AudioManager;
 import android.view.GestureDetector;
 import android.view.KeyEvent;
@@ -42,6 +46,8 @@ import androidx.media3.exoplayer.ExoPlayer;
 import androidx.media3.exoplayer.analytics.AnalyticsListener;
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector;
+import androidx.media3.extractor.DefaultExtractorsFactory;
+import androidx.media3.extractor.ts.DefaultTsPayloadReaderFactory;
 import androidx.media3.ui.AspectRatioFrameLayout;
 import androidx.media3.ui.PlayerView;
 import androidx.media3.ui.TrackSelectionDialogBuilder;
@@ -72,6 +78,7 @@ public class PlayerActivity extends AppCompatActivity {
     private static final long EPG_REFRESH_MS = 90_000L;
     private static final long HIDE_DELAY_MS = 4_500L;
     private static final long SEEK_STEP_MS = 10_000L;
+    private static final long STALL_MS = 20_000L;
 
     private static final int PANEL_NONE = 0;
     private static final int PANEL_EPG = 1;
@@ -184,6 +191,8 @@ public class PlayerActivity extends AppCompatActivity {
         }
     };
 
+    private final Runnable stallRunnable = () -> onStall();
+    private boolean leavingForExternal = false;
     private final Runnable hideRunnable = this::hideControls;
     private final Runnable hudHideRunnable = () -> tvHud.setVisibility(View.GONE);
     private final Runnable sleepRunnable = () -> {
@@ -218,6 +227,10 @@ public class PlayerActivity extends AppCompatActivity {
         @Override
         public void onPlaybackStateChanged(int state) {
             progressBuffering.setVisibility(state == Player.STATE_BUFFERING ? View.VISIBLE : View.GONE);
+            handler.removeCallbacks(stallRunnable);
+            if (state == Player.STATE_BUFFERING && isLive()) {
+                handler.postDelayed(stallRunnable, STALL_MS); // uzun süre tamponda kalırsa yeniden bağlan
+            }
             if (state == Player.STATE_READY) {
                 reconnects = 0;
                 hideMessage();
@@ -375,6 +388,10 @@ public class PlayerActivity extends AppCompatActivity {
         findViewById(R.id.btnSubs).setOnClickListener(v -> openTrackDialog(C.TRACK_TYPE_TEXT, "Altyazı"));
         findViewById(R.id.btnQuality).setOnClickListener(v -> openTrackDialog(C.TRACK_TYPE_VIDEO, "Video kalitesi"));
         btnSpeed.setOnClickListener(v -> showSpeedDialog());
+        tip(findViewById(R.id.btnLast), "Önceki kanala dön");
+        tip(findViewById(R.id.btnPip), "Küçük pencere (PiP)");
+        findViewById(R.id.btnLast).setOnClickListener(v -> backToLast());
+        findViewById(R.id.btnPip).setOnClickListener(v -> enterPip());
         btnSleep.setOnClickListener(v -> showSleepDialog());
         findViewById(R.id.btnLock).setOnClickListener(v -> setLocked(true));
         btnUnlock.setOnClickListener(v -> setLocked(false));
@@ -414,6 +431,7 @@ public class PlayerActivity extends AppCompatActivity {
     @Override
     protected void onResume() {
         super.onResume();
+        leavingForExternal = false;
         Ui.hideSystemBars(getWindow());
         if (Build.VERSION.SDK_INT <= 23 || player == null) {
             startPlayback();
@@ -456,7 +474,7 @@ public class PlayerActivity extends AppCompatActivity {
         if (player != null || current == null) return;
 
         OkHttpDataSource.Factory httpFactory = new OkHttpDataSource.Factory(client())
-                .setUserAgent(Http.USER_AGENT);
+                .setUserAgent(Http.userAgent());
 
         // Yalnızca cihazın kendi (donanım) çözücüleri; yazılım çözücü yalnızca donanım yoksa devreye girer
         DefaultRenderersFactory renderers = new DefaultRenderersFactory(this)
@@ -468,13 +486,23 @@ public class PlayerActivity extends AppCompatActivity {
         DefaultLoadControl.Builder lc = new DefaultLoadControl.Builder()
                 .setPrioritizeTimeOverSizeThresholds(false); // bellek sınırı süreyi aşmasın (4K'da çökmeyi önler)
         if (live) {
-            lc.setBufferDurationsMs(15_000, 50_000, 2_500, 5_000).setBackBuffer(0, false);
+            // Tampon profili (Ayarlar): 0 hızlı başlangıç, 1 dengeli, 2 kararlı
+            int prof = Settings.bufferProfile(this);
+            int[][] liveProfiles = {{8_000, 30_000, 1_500, 3_000}, {15_000, 50_000, 2_500, 5_000}, {30_000, 90_000, 4_000, 8_000}};
+            int[] bp = liveProfiles[Math.max(0, Math.min(2, prof))];
+            lc.setBufferDurationsMs(bp[0], bp[1], bp[2], bp[3]).setBackBuffer(0, false);
         } else {
             lc.setBufferDurationsMs(30_000, 90_000, 2_500, 5_000)
                     .setTargetBufferBytes(150 * 1024 * 1024)
                     .setBackBuffer(15_000, true);
         }
         DefaultLoadControl loadControl = lc.build();
+
+        // IPTV .ts akışlarında daha hızlı kanal açılışı ve daha az görüntü bozulması
+        DefaultExtractorsFactory extractors = new DefaultExtractorsFactory()
+                .setTsExtractorFlags(DefaultTsPayloadReaderFactory.FLAG_ALLOW_NON_IDR_KEYFRAMES
+                        | DefaultTsPayloadReaderFactory.FLAG_DETECT_ACCESS_UNITS)
+                .setConstantBitrateSeekingEnabled(true);
 
         DefaultTrackSelector trackSelector = new DefaultTrackSelector(this);
         DefaultTrackSelector.Parameters.Builder pb = trackSelector.buildUponParameters();
@@ -489,7 +517,7 @@ public class PlayerActivity extends AppCompatActivity {
         trackSelector.setParameters(pb);
 
         player = new ExoPlayer.Builder(this, renderers)
-                .setMediaSourceFactory(new DefaultMediaSourceFactory(this).setDataSourceFactory(httpFactory))
+                .setMediaSourceFactory(new DefaultMediaSourceFactory(this, extractors).setDataSourceFactory(httpFactory))
                 .setTrackSelector(trackSelector)
                 .setLoadControl(loadControl)
                 .setHandleAudioBecomingNoisy(true)
@@ -528,6 +556,7 @@ public class PlayerActivity extends AppCompatActivity {
         handler.removeCallbacks(retryRunnable);
         handler.removeCallbacks(epgRunnable);
         handler.removeCallbacks(tickRunnable);
+        handler.removeCallbacks(stallRunnable);
         if (player != null) {
             player.removeListener(playerListener);
             playerView.setPlayer(null);
@@ -640,6 +669,11 @@ public class PlayerActivity extends AppCompatActivity {
                 error.errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED
                         || error.errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT
                         || error.errorCode == PlaybackException.ERROR_CODE_IO_UNSPECIFIED;
+        Throwable cause = error.getCause();
+        if (cause instanceof androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException) {
+            int rc = ((androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException) cause).responseCode;
+            if (rc == 408 || rc == 429 || rc >= 500) transientNetwork = true; // sunucu geçici meşgul
+        }
 
         if (transientNetwork && reconnects < MAX_RECONNECTS) {
             reconnects++;
@@ -714,6 +748,8 @@ public class PlayerActivity extends AppCompatActivity {
         btnRew.setVisibility(live ? View.GONE : View.VISIBLE);
         btnFwd.setVisibility(live ? View.GONE : View.VISIBLE);
         btnSpeed.setVisibility(live ? View.GONE : View.VISIBLE);
+        findViewById(R.id.btnLast).setVisibility(live && others ? View.VISIBLE : View.GONE);
+        findViewById(R.id.btnPip).setVisibility(pipSupported() ? View.VISIBLE : View.GONE);
         btnEpg.setVisibility(xtreamLive() ? View.VISIBLE : View.GONE);
         vodBox.setVisibility(live ? View.GONE : View.VISIBLE);
         liveBox.setVisibility(live && xtreamLive() ? View.VISIBLE : View.GONE);
@@ -1134,6 +1170,80 @@ public class PlayerActivity extends AppCompatActivity {
         scheduleHide();
     }
 
+    // ------------------------------------------------------------------ takılma, son kanal, PiP
+
+    /** Canlı yayın uzun süre tamponda kalırsa: önce yeniden bağlan, olmazsa farklı biçim dene. */
+    private void onStall() {
+        if (player == null || !isLive()) return;
+        if (player.getPlaybackState() != Player.STATE_BUFFERING) return;
+        if (reconnects < MAX_RECONNECTS) {
+            reconnects++;
+            showMessage("Yayın takıldı, yeniden bağlanılıyor (" + reconnects + "/" + MAX_RECONNECTS + ")...");
+            handler.removeCallbacks(retryRunnable);
+            handler.post(retryRunnable);
+        } else if (variantIndex + 1 < variants.size()) {
+            variantIndex++;
+            reconnects = 0;
+            showMessage("Farklı yayın biçimi deneniyor...");
+            playVariant(true);
+        }
+    }
+
+    private void backToLast() {
+        if (PlaybackQueue.swapLast()) {
+            saveResume();
+            loadCurrent();
+            scheduleHide();
+        } else {
+            flash("Önceki kanal yok");
+        }
+    }
+
+    private boolean pipSupported() {
+        return Build.VERSION.SDK_INT >= 26
+                && getPackageManager().hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE);
+    }
+
+    private void enterPip() {
+        if (!pipSupported() || player == null) {
+            flash("Bu cihaz küçük pencereyi desteklemiyor");
+            return;
+        }
+        int w = player.getVideoSize().width;
+        int h = player.getVideoSize().height;
+        float ratio = (w > 0 && h > 0) ? (float) w / h : 16f / 9f;
+        ratio = Math.max(0.45f, Math.min(2.3f, ratio));
+        try {
+            enterPictureInPictureMode(new PictureInPictureParams.Builder()
+                    .setAspectRatio(new Rational(Math.round(ratio * 1000), 1000)).build());
+        } catch (IllegalStateException e) {
+            flash("Küçük pencere açılamadı");
+        }
+    }
+
+    @Override
+    protected void onUserLeaveHint() {
+        super.onUserLeaveHint();
+        // Ana ekrana basınca yayın küçük pencerede devam etsin
+        if (!locked && !leavingForExternal && player != null && player.isPlaying() && pipSupported()) {
+            enterPip();
+        }
+    }
+
+    @Override
+    public void onPictureInPictureModeChanged(boolean inPip, Configuration newConfig) {
+        super.onPictureInPictureModeChanged(inPip, newConfig);
+        if (inPip) {
+            closePanel();
+            controlsVisible = false;
+            handler.removeCallbacks(hideRunnable);
+            handler.removeCallbacks(tickRunnable);
+            controlsLayer.setVisibility(View.GONE);
+        } else if (!locked) {
+            showControls();
+        }
+    }
+
     // ------------------------------------------------------------------ dokunma hareketleri
 
     private float volumeAcc = 0f;
@@ -1145,7 +1255,9 @@ public class PlayerActivity extends AppCompatActivity {
         } catch (NumberFormatException ignored) {
         }
         numBuf = "";
-        if (n >= 1 && PlaybackQueue.jump(n - 1)) {
+        if (n == 0) {
+            backToLast();
+        } else if (PlaybackQueue.jump(n - 1)) {
             saveResume();
             loadCurrent();
         } else {
@@ -1319,6 +1431,7 @@ public class PlayerActivity extends AppCompatActivity {
         if (player != null) {
             player.pause();
         }
+        leavingForExternal = true; // harici oynatıcıya geçerken PiP'e girme
         Intent intent = new Intent(Intent.ACTION_VIEW);
         intent.setDataAndType(Uri.parse(url), "video/*");
         intent.putExtra("title", current.name);

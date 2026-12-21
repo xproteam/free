@@ -24,6 +24,9 @@ public class StreamItem {
     public final String directUrl;
     /** Aramada kullanılan, küçük harfli ve Türkçe karakterleri sadeleştirilmiş ad. */
     public final String searchKey;
+    private final String favKeyCache;
+    /** Sıralama için sayısal puan (yoksa 0). */
+    public final float ratingNum;
 
     public StreamItem(Kind kind, String id, String name, String categoryId, String categoryName,
                       String icon, String ext, String rating, String directUrl) {
@@ -37,14 +40,18 @@ public class StreamItem {
         this.rating = rating == null ? "" : rating;
         this.directUrl = directUrl == null ? "" : directUrl;
         this.searchKey = normalize(this.name);
+        this.favKeyCache = this.directUrl.isEmpty() ? (kind.name() + "|" + this.id) : ("u|" + this.directUrl);
+        float r = 0f;
+        try {
+            r = Float.parseFloat(this.rating.trim().replace(',', '.'));
+        } catch (Exception ignored) {
+        }
+        this.ratingNum = r;
     }
 
     /** Favori / izleme kaydı için kararlı anahtar. */
     public String favKey() {
-        if (!directUrl.isEmpty()) {
-            return "u|" + directUrl;
-        }
-        return kind.name() + "|" + id;
+        return favKeyCache;
     }
 
     public boolean hasDirectUrl() {

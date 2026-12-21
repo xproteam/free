@@ -39,6 +39,7 @@ public class EpisodesActivity extends BaseActivity implements MediaAdapter.Liste
 
     private final List<StreamItem> allEpisodes = new ArrayList<>();
     private final List<String> seasonIds = new ArrayList<>();
+    private int shownSeasonPos = -1;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -94,6 +95,7 @@ public class EpisodesActivity extends BaseActivity implements MediaAdapter.Liste
 
     private void showEpisodes(XtreamApi.SeriesDetail detail) {
         allEpisodes.clear();
+        shownSeasonPos = -1;
         allEpisodes.addAll(detail.episodes);
 
         if (!detail.plot.isEmpty()) {
@@ -135,7 +137,8 @@ public class EpisodesActivity extends BaseActivity implements MediaAdapter.Liste
     }
 
     private void showSeason(int position) {
-        if (position < 0 || position >= seasonIds.size()) return;
+        if (position < 0 || position >= seasonIds.size() || position == shownSeasonPos) return;
+        shownSeasonPos = position;
         String sid = seasonIds.get(position);
         List<StreamItem> list = new ArrayList<>();
         for (StreamItem e : allEpisodes) {

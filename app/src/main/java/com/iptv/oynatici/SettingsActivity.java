@@ -54,6 +54,34 @@ public class SettingsActivity extends BaseActivity {
             }
         });
 
+        final android.widget.TextView tvBuf = findViewById(R.id.tvBufferValue);
+        final android.widget.TextView tvUa = findViewById(R.id.tvUaValue);
+        tvBuf.setText(Settings.BUFFER_LABELS[Settings.bufferProfile(this)]);
+        tvUa.setText(Settings.UA_LABELS[Settings.userAgentIndex(this)]);
+        findViewById(R.id.rowBuffer).setOnClickListener(v -> {
+            AlertDialog d = new AlertDialog.Builder(this)
+                    .setTitle("Canlı yayın tamponu")
+                    .setSingleChoiceItems(Settings.BUFFER_LABELS, Settings.bufferProfile(this), (dialog, which) -> {
+                        Settings.setBufferProfile(this, which);
+                        tvBuf.setText(Settings.BUFFER_LABELS[which]);
+                        dialog.dismiss();
+                    })
+                    .create();
+            Ui.show(d);
+        });
+        findViewById(R.id.rowUa).setOnClickListener(v -> {
+            AlertDialog d = new AlertDialog.Builder(this)
+                    .setTitle("Bağlantı kimliği")
+                    .setSingleChoiceItems(Settings.UA_LABELS, Settings.userAgentIndex(this), (dialog, which) -> {
+                        Settings.setUserAgentIndex(this, which);
+                        tvUa.setText(Settings.UA_LABELS[which]);
+                        dialog.dismiss();
+                        Toast.makeText(this, "Listeyi yenileyince geçerli olur.", Toast.LENGTH_SHORT).show();
+                    })
+                    .create();
+            Ui.show(d);
+        });
+
         findViewById(R.id.btnBack).setOnClickListener(v -> finish());
         findViewById(R.id.rowLimit).setOnClickListener(v -> {
             boolean now = !sw.isChecked();

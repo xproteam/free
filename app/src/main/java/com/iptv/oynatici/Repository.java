@@ -48,6 +48,7 @@ public final class Repository {
 
     private Repository(Context app) {
         this.app = app;
+        Settings.applyUserAgent(app);
         account = Account.load(app);
         favorites = new Favorites(app, account.cacheKey());
     }

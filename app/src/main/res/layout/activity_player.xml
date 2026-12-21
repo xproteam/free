@@ -388,6 +388,31 @@
             android:contentDescription="btnSleep"
             />
 
+        <ImageView
+            android:id="@+id/btnLast"
+            android:layout_width="42dp"
+            android:layout_height="42dp"
+            android:layout_marginEnd="8dp"
+            android:padding="9dp"
+            android:src="@drawable/ic_swap"
+            android:background="@drawable/bg_ctrl_btn"
+            android:clickable="true"
+            android:focusable="true"
+            android:contentDescription="btnLast"
+            />
+        <ImageView
+            android:id="@+id/btnPip"
+            android:layout_width="42dp"
+            android:layout_height="42dp"
+            android:layout_marginEnd="8dp"
+            android:padding="9dp"
+            android:src="@drawable/ic_pip"
+            android:background="@drawable/bg_ctrl_btn"
+            android:clickable="true"
+            android:focusable="true"
+            android:contentDescription="btnPip"
+            />
+
                 <View
                     android:layout_width="0dp"
                     android:layout_height="1dp"

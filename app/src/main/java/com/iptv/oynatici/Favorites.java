@@ -3,8 +3,10 @@ package com.iptv.oynatici;
 import android.content.Context;
 import android.content.SharedPreferences;
 
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
 /** Favori kanal / film / dizi anahtarlarını saklar. */
 public final class Favorites {
@@ -13,7 +15,8 @@ public final class Favorites {
     private static final String KEY = "keys";
 
     private final SharedPreferences sp;
-    private final Set<String> keys = new HashSet<>();
+    // Süzme arka planda okur, ana iş parçacığı yazar
+    private final Set<String> keys = Collections.newSetFromMap(new ConcurrentHashMap<String, Boolean>());
 
     /** @param scope kaynağa özgü anahtar (Account.cacheKey); farklı sunucuların ID'leri karışmasın diye. */
     public Favorites(Context ctx, String scope) {
