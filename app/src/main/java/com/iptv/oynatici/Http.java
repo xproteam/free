@@ -19,15 +19,6 @@ public final class Http {
 
     /** Çoğu IPTV paneli tarafından kabul edilen kullanıcı aracısı. */
     public static final String USER_AGENT = "VLC/3.0.20 LibVLC/3.0.20";
-    private static volatile String userAgent = USER_AGENT;
-
-    public static String userAgent() {
-        return userAgent;
-    }
-
-    public static void setUserAgent(String ua) {
-        userAgent = (ua == null || ua.isEmpty()) ? USER_AGENT : ua;
-    }
 
     private static final int MAX_REDIRECTS = 6;
     private static final Charset UTF8 = Charset.forName("UTF-8");
@@ -43,7 +34,7 @@ public final class Http {
             c.setInstanceFollowRedirects(false);
             c.setConnectTimeout(connectMs);
             c.setReadTimeout(readMs);
-            c.setRequestProperty("User-Agent", userAgent);
+            c.setRequestProperty("User-Agent", USER_AGENT);
             c.setRequestProperty("Accept", "*/*");
 
             int code;

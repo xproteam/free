@@ -36,10 +36,23 @@ public class EpisodesActivity extends BaseActivity implements MediaAdapter.Liste
     private ProgressBar progress;
     private Spinner spSeason;
     private MediaAdapter adapter;
+    private RecyclerView recyclerView;
 
     private final List<StreamItem> allEpisodes = new ArrayList<>();
     private final List<String> seasonIds = new ArrayList<>();
-    private int shownSeasonPos = -1;
+    private String resumeScope = "";
+    private int initialSeasonPos = 0;
+    private String initialFocusKey = null;
+
+    /** Aynı diziyi tekrar açınca bekletmemek için kısa süreli bellek önbelleği. */
+    private static final long DETAIL_TTL_MS = 10 * 60_000L;
+    private static final java.util.LinkedHashMap<String, Object[]> DETAIL_CACHE =
+            new java.util.LinkedHashMap<String, Object[]>(8, 0.75f, true) {
+                @Override
+                protected boolean removeEldestEntry(java.util.Map.Entry<String, Object[]> e) {
+                    return size() > 8;
+                }
+            };
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -63,6 +76,7 @@ public class EpisodesActivity extends BaseActivity implements MediaAdapter.Liste
         recycler.setLayoutManager(new LinearLayoutManager(this));
         adapter = new MediaAdapter(null, this);
         recycler.setAdapter(adapter);
+        this.recyclerView = recycler;
 
         final Account account = Account.load(this);
         if (seriesId == null || !account.isXtream() || !account.hasXtreamCredentials()) {
@@ -71,11 +85,33 @@ public class EpisodesActivity extends BaseActivity implements MediaAdapter.Liste
             return;
         }
 
+        resumeScope = account.cacheKey();
+        adapter.setMetaProvider(item -> {
+            String k = resumeScope + "|" + item.favKey();
+            if (ResumeStore.isDone(this, k)) return "✓ İzlendi";
+            long pos = ResumeStore.get(this, k);
+            if (pos > 0) return "▶ " + formatPos(pos) + "'den devam";
+            return "";
+        });
+
+        final String cacheKey = account.cacheKey() + "|" + seriesId;
+        synchronized (DETAIL_CACHE) {
+            Object[] hit = DETAIL_CACHE.get(cacheKey);
+            if (hit != null && System.currentTimeMillis() - (Long) hit[0] < DETAIL_TTL_MS) {
+                progress.setVisibility(View.GONE);
+                showEpisodes((XtreamApi.SeriesDetail) hit[1]);
+                return;
+            }
+        }
+
         io.execute(() -> {
             XtreamApi.SeriesDetail detail = null;
             String error = null;
             try {
                 detail = XtreamApi.fetchSeries(account.host, account.user, account.pass, seriesId, icon);
+                synchronized (DETAIL_CACHE) {
+                    DETAIL_CACHE.put(cacheKey, new Object[]{System.currentTimeMillis(), detail});
+                }
             } catch (Throwable t) {
                 error = Http.friendly(t, account.user, account.pass);
             }
@@ -95,7 +131,6 @@ public class EpisodesActivity extends BaseActivity implements MediaAdapter.Liste
 
     private void showEpisodes(XtreamApi.SeriesDetail detail) {
         allEpisodes.clear();
-        shownSeasonPos = -1;
         allEpisodes.addAll(detail.episodes);
 
         if (!detail.plot.isEmpty()) {
@@ -119,10 +154,13 @@ public class EpisodesActivity extends BaseActivity implements MediaAdapter.Liste
             labels.add("Sezon " + sid + "  (" + count + " bölüm)");
         }
 
+        pickContinueEpisode();
+
         ArrayAdapter<String> sa = new ArrayAdapter<>(this, R.layout.spinner_item, labels);
         sa.setDropDownViewResource(R.layout.spinner_dropdown_item);
         spSeason.setAdapter(sa);
         spSeason.setVisibility(seasonIds.size() > 1 ? View.VISIBLE : View.GONE);
+        spSeason.setSelection(initialSeasonPos, false);
         spSeason.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
             @Override
             public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
@@ -133,18 +171,67 @@ public class EpisodesActivity extends BaseActivity implements MediaAdapter.Liste
             public void onNothingSelected(AdapterView<?> parent) {
             }
         });
-        showSeason(0);
+        showSeason(initialSeasonPos);
+    }
+
+    /** Yarım kalan bölümü, yoksa izlenmemiş ilk bölümü bulur; sezonu ve kaydırmayı ona göre ayarlar. */
+    private void pickContinueEpisode() {
+        initialSeasonPos = 0;
+        initialFocusKey = null;
+        StreamItem target = null;
+        for (StreamItem e : allEpisodes) {
+            if (ResumeStore.get(this, resumeScope + "|" + e.favKey()) > 0) {
+                target = e; // yarım kalan
+                break;
+            }
+        }
+        if (target == null) {
+            for (StreamItem e : allEpisodes) {
+                if (!ResumeStore.isDone(this, resumeScope + "|" + e.favKey())) {
+                    target = e; // ilk izlenmemiş
+                    break;
+                }
+            }
+        }
+        if (target != null) {
+            initialSeasonPos = Math.max(0, seasonIds.indexOf(target.categoryId));
+            initialFocusKey = target.favKey();
+        }
+    }
+
+    private static String formatPos(long ms) {
+        long s = Math.max(0L, ms / 1000L);
+        long h = s / 3600L;
+        long m = (s % 3600L) / 60L;
+        long sec = s % 60L;
+        return h > 0 ? String.format(java.util.Locale.ROOT, "%d:%02d:%02d", h, m, sec)
+                : String.format(java.util.Locale.ROOT, "%d:%02d", m, sec);
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        // Oynatıcıdan dönünce «izlendi / devam» işaretleri yenilensin
+        if (adapter != null) adapter.notifyDataSetChanged();
     }
 
     private void showSeason(int position) {
-        if (position < 0 || position >= seasonIds.size() || position == shownSeasonPos) return;
-        shownSeasonPos = position;
+        if (position < 0 || position >= seasonIds.size()) return;
         String sid = seasonIds.get(position);
         List<StreamItem> list = new ArrayList<>();
         for (StreamItem e : allEpisodes) {
             if (e.categoryId.equals(sid)) list.add(e);
         }
         adapter.setItems(list);
+        if (initialFocusKey != null) {
+            for (int i = 0; i < list.size(); i++) {
+                if (list.get(i).favKey().equals(initialFocusKey)) {
+                    recyclerView.scrollToPosition(i);
+                    break;
+                }
+            }
+            initialFocusKey = null;
+        }
         tvStatus.setText("Toplam " + allEpisodes.size() + " bölüm  —  Sezon " + sid + ": " + list.size());
     }
 

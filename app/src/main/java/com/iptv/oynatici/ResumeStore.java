@@ -5,16 +5,21 @@ import android.content.SharedPreferences;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 
-/** Film ve dizi bölümlerinde kaldığın yeri hatırlar. Sınır aşılınca yalnızca en eski kayıtlar silinir. */
+/**
+ * Film ve dizi bölümlerinde kaldığın yeri ve «izlendi» durumunu hatırlar.
+ * Kayıt sayısı sınırı aşınca yalnızca EN ESKİ kayıtlar silinir (eskiden tümü birden siliniyordu).
+ */
 public final class ResumeStore {
 
     private static final String PREF = "iptv_resume";
-    private static final String TS = "#t";
-    private static final int MAX_ENTRIES = 400;
-    private static final int TRIM_TO = 300;
+    private static final String TIME_PREFIX = "t|";
+    private static final int MAX_ENTRIES = 600;
+    private static final int EVICT = 120;
+    private static final long DONE = -1L;
 
     private ResumeStore() {
     }
@@ -23,36 +28,62 @@ public final class ResumeStore {
         return ctx.getApplicationContext().getSharedPreferences(PREF, Context.MODE_PRIVATE);
     }
 
+    /** Kaldığın konum (ms); yoksa veya izlendiyse 0. */
     public static long get(Context ctx, String key) {
-        return sp(ctx).getLong(key, 0L);
+        long v = sp(ctx).getLong(key, 0L);
+        return v > 0 ? v : 0L;
+    }
+
+    public static boolean isDone(Context ctx, String key) {
+        return sp(ctx).getLong(key, 0L) == DONE;
     }
 
     public static void put(Context ctx, String key, long positionMs) {
-        SharedPreferences p = sp(ctx);
-        p.edit().putLong(key, positionMs).putLong(key + TS, System.currentTimeMillis()).apply();
-        trimIfNeeded(p);
+        write(ctx, key, Math.max(1L, positionMs));
+    }
+
+    /** Bölüm sonuna kadar izlendi. */
+    public static void markDone(Context ctx, String key) {
+        write(ctx, key, DONE);
     }
 
     public static void clear(Context ctx, String key) {
-        sp(ctx).edit().remove(key).remove(key + TS).apply();
+        sp(ctx).edit().remove(key).remove(TIME_PREFIX + key).apply();
     }
 
-    private static void trimIfNeeded(SharedPreferences p) {
+    private static void write(Context ctx, String key, long value) {
+        SharedPreferences p = sp(ctx);
+        SharedPreferences.Editor e = p.edit();
+        trimIfNeeded(p, e);
+        e.putLong(key, value).putLong(TIME_PREFIX + key, System.currentTimeMillis()).apply();
+    }
+
+    private static void trimIfNeeded(SharedPreferences p, SharedPreferences.Editor e) {
         Map<String, ?> all = p.getAll();
-        if (all.size() <= MAX_ENTRIES * 2) return;
-        final List<String[]> entries = new ArrayList<>(); // {anahtar, zaman}
-        for (Map.Entry<String, ?> e : all.entrySet()) {
-            String k = e.getKey();
-            if (k.endsWith(TS)) continue;
-            Object t = all.get(k + TS);
-            entries.add(new String[]{k, t instanceof Long ? String.valueOf((Long) t) : "0"});
+        int positions = 0;
+        for (String k : all.keySet()) {
+            if (!k.startsWith(TIME_PREFIX)) positions++;
         }
-        if (entries.size() <= MAX_ENTRIES) return;
-        Collections.sort(entries, (a, b) -> Long.compare(Long.parseLong(a[1]), Long.parseLong(b[1])));
-        SharedPreferences.Editor ed = p.edit();
-        for (int i = 0; i < entries.size() - TRIM_TO; i++) {
-            ed.remove(entries.get(i)[0]).remove(entries.get(i)[0] + TS);
+        if (positions <= MAX_ENTRIES) return;
+
+        final Map<String, ?> snapshot = all;
+        List<String> keys = new ArrayList<>();
+        for (String k : snapshot.keySet()) {
+            if (!k.startsWith(TIME_PREFIX)) keys.add(k);
         }
-        ed.apply();
+        Collections.sort(keys, new Comparator<String>() {
+            @Override
+            public int compare(String a, String b) {
+                return Long.compare(time(snapshot, a), time(snapshot, b));
+            }
+        });
+        for (int i = 0; i < EVICT && i < keys.size(); i++) {
+            e.remove(keys.get(i)).remove(TIME_PREFIX + keys.get(i));
+        }
+    }
+
+    private static long time(Map<String, ?> all, String key) {
+        Object o = all.get(TIME_PREFIX + key);
+        return o instanceof Long ? (Long) o : 0L;
     }
 }

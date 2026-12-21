@@ -1,6 +1,9 @@
 package com.iptv.oynatici;
 
 import java.io.UnsupportedEncodingException;
+import java.util.Arrays;
+import java.util.Comparator;
+import java.util.List;
 import java.net.URLEncoder;
 
 /** Canlı kanal, film, dizi veya dizi bölümü. Saf Java (Android bağımlılığı yok). */
@@ -22,11 +25,8 @@ public class StreamItem {
     public final String rating;
     /** Doğrudan oynatma adresi (M3U öğeleri ve dizi bölümleri). Xtream liste öğelerinde boştur. */
     public final String directUrl;
-    /** Aramada kullanılan, küçük harfli ve Türkçe karakterleri sadeleştirilmiş ad. */
-    public final String searchKey;
-    private final String favKeyCache;
-    /** Sıralama için sayısal puan (yoksa 0). */
-    public final float ratingNum;
+    /** Sıralama için önceden ayrıştırılmış puan (yoksa 0). */
+    public final float ratingValue;
 
     public StreamItem(Kind kind, String id, String name, String categoryId, String categoryName,
                       String icon, String ext, String rating, String directUrl) {
@@ -39,19 +39,24 @@ public class StreamItem {
         this.ext = ext == null ? "" : ext;
         this.rating = rating == null ? "" : rating;
         this.directUrl = directUrl == null ? "" : directUrl;
-        this.searchKey = normalize(this.name);
-        this.favKeyCache = this.directUrl.isEmpty() ? (kind.name() + "|" + this.id) : ("u|" + this.directUrl);
-        float r = 0f;
+        this.ratingValue = parseRating(this.rating);
+    }
+
+    private static float parseRating(String r) {
+        if (r.isEmpty()) return 0f;
         try {
-            r = Float.parseFloat(this.rating.trim().replace(',', '.'));
-        } catch (Exception ignored) {
+            return Float.parseFloat(r.trim().replace(',', '.'));
+        } catch (NumberFormatException e) {
+            return 0f;
         }
-        this.ratingNum = r;
     }
 
     /** Favori / izleme kaydı için kararlı anahtar. */
     public String favKey() {
-        return favKeyCache;
+        if (!directUrl.isEmpty()) {
+            return "u|" + directUrl;
+        }
+        return kind.name() + "|" + id;
     }
 
     public boolean hasDirectUrl() {
@@ -91,44 +96,125 @@ public class StreamItem {
         }
     }
 
-    /** Küçük harfe çevirir ve Türkçe karakterleri (ı, İ, ş, ğ, ü, ö, ç) sadeleştirir. */
+    /** Latin + Türkçe aralığı için önceden hesaplanmış dönüşüm tablosu (switch ve toLowerCase'den çok daha hızlı). */
+    private static final char[] NORM = buildTable();
+
+    private static char[] buildTable() {
+        char[] t = new char[0x250];
+        for (int i = 0; i < t.length; i++) {
+            t[i] = slowNorm((char) i);
+        }
+        return t;
+    }
+
+    private static char slowNorm(char c) {
+        switch (c) {
+            case '\u0130': // İ
+            case '\u0131': // ı
+            case 'I':
+                return 'i';
+            case '\u015e': // Ş
+            case '\u015f': // ş
+                return 's';
+            case '\u011e': // Ğ
+            case '\u011f': // ğ
+                return 'g';
+            case '\u00dc': // Ü
+            case '\u00fc': // ü
+                return 'u';
+            case '\u00d6': // Ö
+            case '\u00f6': // ö
+                return 'o';
+            case '\u00c7': // Ç
+            case '\u00e7': // ç
+                return 'c';
+            default:
+                return Character.toLowerCase(c);
+        }
+    }
+
+    /** Tek karakteri küçük harfe çevirir ve Türkçe karakterleri (ı, İ, ş, ğ, ü, ö, ç) sadeleştirir. */
+    public static char normChar(char c) {
+        return c < NORM.length ? NORM[c] : Character.toLowerCase(c);
+    }
+
     public static String normalize(String s) {
         if (s == null) return "";
         StringBuilder sb = new StringBuilder(s.length());
         for (int i = 0; i < s.length(); i++) {
-            char c = s.charAt(i);
-            switch (c) {
-                case '\u0130': // İ
-                case '\u0131': // ı
-                case 'I':
-                    c = 'i';
-                    break;
-                case '\u015e': // Ş
-                case '\u015f': // ş
-                    c = 's';
-                    break;
-                case '\u011e': // Ğ
-                case '\u011f': // ğ
-                    c = 'g';
-                    break;
-                case '\u00dc': // Ü
-                case '\u00fc': // ü
-                    c = 'u';
-                    break;
-                case '\u00d6': // Ö
-                case '\u00f6': // ö
-                    c = 'o';
-                    break;
-                case '\u00c7': // Ç
-                case '\u00e7': // ç
-                    c = 'c';
-                    break;
-                default:
-                    c = Character.toLowerCase(c);
-                    break;
-            }
-            sb.append(c);
+            sb.append(normChar(s.charAt(i)));
         }
         return sb.toString();
+    }
+
+    /**
+     * Ad, normalize edilmiş sorguyu içeriyor mu? Her öğe için yeni metin üretmez (bellek ve GC dostu);
+     * yüz binlerce öğede arama bu sayede akıcı kalır.
+     */
+    public boolean matches(String normalizedQuery) {
+        int m = normalizedQuery.length();
+        if (m == 0) return true;
+        int n = name.length();
+        if (m > n) return false;
+        char first = normalizedQuery.charAt(0);
+        outer:
+        for (int i = 0; i <= n - m; i++) {
+            if (normChar(name.charAt(i)) != first) continue;
+            for (int j = 1; j < m; j++) {
+                if (normChar(name.charAt(i + j)) != normalizedQuery.charAt(j)) continue outer;
+            }
+            return true;
+        }
+        return false;
+    }
+
+    /** Türkçe harfleri sadeleştirerek (ç=c, ş=s...) ada göre sıralar; yeni metin üretmez. */
+    public static int compareNames(StreamItem a, StreamItem b) {
+        String x = a.name;
+        String y = b.name;
+        int n = Math.min(x.length(), y.length());
+        for (int i = 0; i < n; i++) {
+            char cx = normChar(x.charAt(i));
+            char cy = normChar(y.charAt(i));
+            if (cx != cy) return cx < cy ? -1 : 1;
+        }
+        if (x.length() != y.length()) return x.length() < y.length() ? -1 : 1;
+        return x.compareTo(y);
+    }
+
+    /**
+     * Ada göre sıralar (Türkçe harfler sadeleştirilmiş). Her öğenin anahtarı bir kez üretilir ve
+     * String.compareTo ile karşılaştırılır; yüz binlerce öğede karşılaştırmada harf harf dönüşümden birkaç kat hızlıdır.
+     * Yalnızca arka plan iş parçacığında çağrılmalıdır.
+     */
+    public static void sortByName(List<StreamItem> list, final boolean descending) {
+        int n = list.size();
+        if (n < 2) return;
+        final SortKey[] arr = new SortKey[n];
+        for (int i = 0; i < n; i++) {
+            StreamItem it = list.get(i);
+            arr[i] = new SortKey(normalize(it.name), it);
+        }
+        Arrays.sort(arr, new Comparator<SortKey>() {
+            @Override
+            public int compare(SortKey a, SortKey b) {
+                int c = a.key.compareTo(b.key);
+                if (c == 0) c = a.item.name.compareTo(b.item.name);
+                return descending ? -c : c;
+            }
+        });
+        for (int i = 0; i < n; i++) {
+            list.set(i, arr[i].item);
+        }
+    }
+
+    private static final class SortKey {
+        final String key;
+        final StreamItem item;
+
+        SortKey(String key, StreamItem item) {
+            this.key = key;
+            this.item = item;
+        }
     }
 }

@@ -47,7 +47,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginEnd="12dp"
-            android:textColor="#94A3B8"
+            android:textColor="#A39BB0"
             android:textSize="12sp" />
 
         <TextView
@@ -71,12 +71,12 @@
             android:background="@drawable/bg_search_field"
             android:drawableStart="@drawable/ic_search"
             android:drawablePadding="8dp"
-            android:drawableTint="#94A3B8"
+            android:drawableTint="#A39BB0"
             android:paddingStart="10dp"
             android:paddingEnd="10dp"
             android:hint="Ara..."
             android:textColor="#FFFFFF"
-            android:textColorHint="#64748B"
+            android:textColorHint="#756D85"
             android:textSize="13sp"
             android:inputType="text"
             android:imeOptions="actionSearch"
@@ -103,7 +103,7 @@
             android:layout_width="@dimen/sidebar_width"
             android:layout_height="match_parent"
             android:orientation="vertical"
-            android:background="#11151D">
+            android:background="#120F1A">
 
             <EditText
                 android:id="@+id/etCatSearch"
@@ -113,12 +113,12 @@
                 android:background="@drawable/bg_search_field"
                 android:drawableStart="@drawable/ic_search"
                 android:drawablePadding="8dp"
-                android:drawableTint="#64748B"
+                android:drawableTint="#756D85"
                 android:paddingStart="10dp"
                 android:paddingEnd="8dp"
                 android:hint="Kategorilerde ara"
                 android:textColor="#FFFFFF"
-                android:textColorHint="#64748B"
+                android:textColorHint="#756D85"
                 android:textSize="12sp"
                 android:inputType="text"
                 android:singleLine="true" />
@@ -150,7 +150,7 @@
                 android:layout_gravity="center"
                 android:gravity="center"
                 android:padding="20dp"
-                android:textColor="#94A3B8"
+                android:textColor="#A39BB0"
                 android:textSize="14sp"
                 android:visibility="gone" />
         </FrameLayout>

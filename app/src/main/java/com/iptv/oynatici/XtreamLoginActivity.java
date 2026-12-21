@@ -1,6 +1,5 @@
 package com.iptv.oynatici;
 
-import android.content.SharedPreferences;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
@@ -19,6 +18,10 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 public class XtreamLoginActivity extends BaseActivity {
+
+    /** Doluysa o profil düzenlenir; boşsa yeni liste eklenir. */
+    public static final String EXTRA_PROFILE_ID = "profile_id";
+    private String editId;
 
     private final ExecutorService io = Executors.newSingleThreadExecutor();
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
@@ -43,10 +46,15 @@ public class XtreamLoginActivity extends BaseActivity {
         btnSaveAnyway = findViewById(R.id.btnSaveAnyway);
         tvError = findViewById(R.id.tvError);
 
-        SharedPreferences sp = getSharedPreferences(Account.PREFS, MODE_PRIVATE);
-        etHost.setText(sp.getString("host", ""));
-        etUser.setText(sp.getString("user", ""));
-        etPass.setText(sp.getString("pass", ""));
+        editId = getIntent().getStringExtra(EXTRA_PROFILE_ID);
+        ProfileStore.Profile editing = ProfileStore.get(this, editId);
+        if (editing != null && editing.isXtream()) {
+            etHost.setText(editing.host);
+            etUser.setText(editing.user);
+            etPass.setText(editing.pass);
+        } else {
+            editId = null; // yeni liste: alanlar boş başlar
+        }
 
         btnBack.setOnClickListener(v -> finish());
         CheckBox cbShow = findViewById(R.id.cbShowPass);
@@ -128,13 +136,10 @@ public class XtreamLoginActivity extends BaseActivity {
     }
 
     private void saveAndFinish(String host, String user, String pass) {
-        getSharedPreferences(Account.PREFS, MODE_PRIVATE).edit()
-                .putString("active_mode", Account.MODE_XTREAM)
-                .putString("host", host)
-                .putString("user", user)
-                .putString("pass", pass)
-                .apply();
-        setResult(RESULT_OK);
+        String id = editId != null ? editId : ProfileStore.newId();
+        ProfileStore.upsert(this, new ProfileStore.Profile(id, Account.hostOnly(host),
+                Account.MODE_XTREAM, host, user, pass, ""));
+        setResult(RESULT_OK, new android.content.Intent().putExtra("refresh", true));
         finish();
     }
 

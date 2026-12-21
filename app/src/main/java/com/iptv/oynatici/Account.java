@@ -1,7 +1,6 @@
 package com.iptv.oynatici;
 
 import android.content.Context;
-import android.content.SharedPreferences;
 
 import java.io.File;
 import java.io.FileInputStream;
@@ -13,16 +12,18 @@ import java.io.Reader;
 import java.io.Writer;
 import java.nio.charset.Charset;
 
-/** Kayıtlı kaynak bilgileri (Xtream veya M3U). */
+/** Aktif kaynağın (profilin) anlık görüntüsü: Xtream veya M3U. */
 public final class Account {
 
+    /** Eski (tek kaynaklı) sürümün tercih dosyası; yalnızca taşıma için kullanılır. */
     public static final String PREFS = "iptv_v4_prefs";
     public static final String MODE_XTREAM = "xtream";
     public static final String MODE_M3U = "m3u";
 
-    private static final String RAW_FILE = "m3u_raw.txt";
     private static final Charset UTF8 = Charset.forName("UTF-8");
 
+    public final String profileId;
+    public final String profileName;
     public final String mode;
     public final String host;
     public final String user;
@@ -32,8 +33,10 @@ public final class Account {
     /** Yapıştırılan M3U metni değişince önbellek anahtarı da değişsin diye (boyut + tarih). */
     private final String rawStamp;
 
-    private Account(String mode, String host, String user, String pass, String m3uUrl, boolean hasRaw,
-                    String rawStamp) {
+    private Account(String profileId, String profileName, String mode, String host, String user, String pass,
+                    String m3uUrl, boolean hasRaw, String rawStamp) {
+        this.profileId = profileId;
+        this.profileName = profileName;
         this.mode = mode;
         this.host = host;
         this.user = user;
@@ -44,30 +47,14 @@ public final class Account {
     }
 
     public static Account load(Context ctx) {
-        SharedPreferences sp = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
-
-        // Eski sürümde ham M3U metni SharedPreferences içinde tutuluyordu; dosyaya taşı.
-        String legacyRaw = sp.getString("m3u_raw", "");
-        if (legacyRaw != null && !legacyRaw.trim().isEmpty() && !rawFile(ctx).exists()) {
-            try {
-                writeRaw(ctx, legacyRaw);
-            } catch (IOException ignored) {
-            }
+        ProfileStore.Profile p = ProfileStore.active(ctx);
+        if (p == null) {
+            return new Account("", "", "", "", "", "", "", false, "");
         }
-        if (sp.contains("m3u_raw")) {
-            sp.edit().remove("m3u_raw").apply();
-        }
-
-        String mode = sp.getString("active_mode", "");
-        return new Account(
-                mode == null ? "" : mode,
-                sp.getString("host", ""),
-                sp.getString("user", ""),
-                sp.getString("pass", ""),
-                sp.getString("m3u_url", ""),
-                rawFile(ctx).exists() && rawFile(ctx).length() > 0,
-                rawFile(ctx).exists() ? (rawFile(ctx).length() + ":" + rawFile(ctx).lastModified()) : ""
-        );
+        File raw = rawFile(ctx, p.id);
+        boolean has = raw.exists() && raw.length() > 0;
+        return new Account(p.id, p.name, p.mode, p.host, p.user, p.pass, p.m3uUrl, has,
+                raw.exists() ? (raw.length() + ":" + raw.lastModified()) : "");
     }
 
     public boolean isXtream() {
@@ -86,42 +73,61 @@ public final class Account {
         return !host.isEmpty() && !user.isEmpty() && !pass.isEmpty();
     }
 
-    /** Önbellek dosyasını bu kaynağa özgü yapan anahtar. */
+    /** Önbellek / favori / geçmiş dosyalarını bu kaynağa özgü yapan anahtar. */
     public String cacheKey() {
         String raw = isXtream() ? ("x|" + host + "|" + user) : ("m|" + m3uUrl + "|" + (hasRaw ? rawStamp : ""));
         return Integer.toHexString(raw.hashCode());
     }
 
-    /** Kayıtlı kaynağı ve kimlik bilgilerini tamamen siler. */
-    public static void clear(Context ctx) {
-        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
-                .remove("active_mode").remove("host").remove("user").remove("pass").remove("m3u_url")
-                .apply();
-        deleteRaw(ctx);
+    /** Profil nesnesinden aynı anahtarı üretir (silinecek profilin önbelleğini temizlemek için). */
+    static String cacheKeyFor(Context ctx, ProfileStore.Profile p) {
+        File raw = rawFile(ctx, p.id);
+        boolean has = raw.exists() && raw.length() > 0;
+        String stamp = raw.exists() ? (raw.length() + ":" + raw.lastModified()) : "";
+        String s = p.isXtream() ? ("x|" + p.host + "|" + p.user) : ("m|" + p.m3uUrl + "|" + (has ? stamp : ""));
+        return Integer.toHexString(s.hashCode());
     }
 
-    // ---- Ham M3U dosyası ----
-
-    public static File rawFile(Context ctx) {
-        return new File(ctx.getFilesDir(), RAW_FILE);
+    /** Ekranda göstermek için: adresteki kullanıcı/şifre görünmesin, yalnızca alan adı. */
+    public static String hostOnly(String url) {
+        if (url == null) return "";
+        String u = url.trim();
+        int scheme = u.indexOf("://");
+        if (scheme >= 0) u = u.substring(scheme + 3);
+        int cut = u.length();
+        for (char c : new char[]{'/', '?', '#'}) {
+            int i = u.indexOf(c);
+            if (i >= 0 && i < cut) cut = i;
+        }
+        u = u.substring(0, cut);
+        int at = u.lastIndexOf('@');
+        if (at >= 0) u = u.substring(at + 1);
+        return u;
     }
 
-    public static void writeRaw(Context ctx, String text) throws IOException {
-        try (Writer w = new OutputStreamWriter(new FileOutputStream(rawFile(ctx)), UTF8)) {
+    // ---- Profile ait ham M3U dosyası
+
+    public static File rawFile(Context ctx, String profileId) {
+        return new File(ctx.getFilesDir(), "m3u_raw_" + profileId + ".txt");
+    }
+
+    public static void writeRaw(Context ctx, String profileId, String text) throws IOException {
+        try (Writer w = new OutputStreamWriter(new FileOutputStream(rawFile(ctx, profileId)), UTF8)) {
             w.write(text);
         }
     }
 
-    public static void deleteRaw(Context ctx) {
-        File f = rawFile(ctx);
+    public static void deleteRaw(Context ctx, String profileId) {
+        File f = rawFile(ctx, profileId);
         if (f.exists()) {
             //noinspection ResultOfMethodCallIgnored
             f.delete();
         }
     }
 
-    public static String readRaw(Context ctx, int maxChars) {
-        File f = rawFile(ctx);
+    /** @return metin; dosya yoksa ""; çok büyükse null (arayüz donmasın diye düzenleme kutusuna yüklenmez). */
+    public static String readRaw(Context ctx, String profileId, int maxChars) {
+        File f = rawFile(ctx, profileId);
         if (!f.exists()) return "";
         try (Reader r = new InputStreamReader(new FileInputStream(f), UTF8)) {
             StringBuilder sb = new StringBuilder();
@@ -129,7 +135,7 @@ public final class Account {
             int n;
             while ((n = r.read(buf)) != -1) {
                 sb.append(buf, 0, n);
-                if (sb.length() > maxChars) return null; // çok büyük
+                if (sb.length() > maxChars) return null;
             }
             return sb.toString();
         } catch (IOException e) {

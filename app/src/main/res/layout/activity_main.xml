@@ -22,15 +22,32 @@
             android:src="@mipmap/ic_launcher_round"
             android:contentDescription="Logo" />
 
-        <TextView
+        <LinearLayout
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginStart="10dp"
-            android:text="KAPLAN PLAYER"
-            android:textColor="#FFFFFF"
-            android:textSize="17sp"
-            android:textStyle="bold"
-            android:letterSpacing="0.12" />
+            android:orientation="horizontal"
+            android:gravity="center_vertical">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="KAPLAN"
+                android:textColor="@color/text_primary"
+                android:textSize="17sp"
+                android:textStyle="bold"
+                android:letterSpacing="0.14" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="7dp"
+                android:text="PLAYER"
+                android:textColor="@color/accent"
+                android:textSize="17sp"
+                android:textStyle="bold"
+                android:letterSpacing="0.14" />
+        </LinearLayout>
 
         <LinearLayout
             android:layout_width="0dp"
@@ -75,6 +92,18 @@
                 android:clickable="true"
                 android:focusable="true"
                 android:contentDescription="Ara" />
+
+            <ImageView
+                android:id="@+id/btnHistory"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:layout_marginStart="8dp"
+                android:background="@drawable/bg_circle_icon"
+                android:padding="9dp"
+                android:src="@drawable/ic_history"
+                android:clickable="true"
+                android:focusable="true"
+                android:contentDescription="Son izlenenler" />
 
             <ImageView
                 android:id="@+id/btnFavTop"
@@ -332,7 +361,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="4dp"
                     android:text="Favoriler"
-                    android:textColor="#E8EDF5"
+                    android:textColor="#F4EFE8"
                     android:textSize="12sp" />
             </LinearLayout>
             <LinearLayout
@@ -359,7 +388,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="4dp"
                     android:text="Listeler"
-                    android:textColor="#E8EDF5"
+                    android:textColor="#F4EFE8"
                     android:textSize="12sp" />
             </LinearLayout>
             <LinearLayout
@@ -386,7 +415,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="4dp"
                     android:text="Ayarlar"
-                    android:textColor="#E8EDF5"
+                    android:textColor="#F4EFE8"
                     android:textSize="12sp" />
             </LinearLayout>
         </LinearLayout>
@@ -450,7 +479,7 @@
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="v6.5"
+            android:text="v6.6"
             android:textColor="#80FFFFFF"
             android:textSize="10sp" />
     </LinearLayout>

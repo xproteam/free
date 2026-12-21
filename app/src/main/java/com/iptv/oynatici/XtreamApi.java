@@ -30,6 +30,9 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Callable;
 
 /** Xtream Codes API ve M3U yükleme işlemleri. Tüm metotlar arka plan iş parçacığında çağrılmalıdır. */
 public final class XtreamApi {
@@ -179,38 +182,62 @@ public final class XtreamApi {
     public static ContentBundle loadAll(String host, String user, String pass) throws IOException {
         AuthInfo auth = authenticate(host, user, pass);
 
-        ContentBundle bundle = new ContentBundle();
+        final ContentBundle bundle = new ContentBundle();
         bundle.accountInfo = auth.summary;
 
+        final String h = host;
+        final String u = user;
+        final String pw = pass;
+        final boolean[] ok = new boolean[3];
+        final String[] errs = new String[]{"", "", ""};
+
+        // Canlı, film ve dizi listeleri birbirinden bağımsızdır: paralel indirilir (toplam süre ~3 kat kısalır).
+        ExecutorService pool = Executors.newFixedThreadPool(3);
+        try {
+            List<Callable<Void>> tasks = new ArrayList<>();
+            tasks.add(() -> {
+                String[] e = new String[1];
+                ok[0] = loadSection(h, u, pw, StreamItem.Kind.LIVE, "get_live_categories", "get_live_streams",
+                        bundle.liveCategories, bundle.liveItems, e);
+                errs[0] = e[0];
+                return null;
+            });
+            tasks.add(() -> {
+                String[] e = new String[1];
+                ok[1] = loadSection(h, u, pw, StreamItem.Kind.VOD, "get_vod_categories", "get_vod_streams",
+                        bundle.vodCategories, bundle.vodItems, e);
+                errs[1] = e[0];
+                return null;
+            });
+            tasks.add(() -> {
+                String[] e = new String[1];
+                ok[2] = loadSection(h, u, pw, StreamItem.Kind.SERIES, "get_series_categories", "get_series",
+                        bundle.seriesCategories, bundle.seriesItems, e);
+                errs[2] = e[0];
+                return null;
+            });
+            pool.invokeAll(tasks);
+        } catch (InterruptedException ie) {
+            Thread.currentThread().interrupt();
+            throw new IOException("Yükleme iptal edildi.");
+        } finally {
+            pool.shutdown();
+        }
+
+        if (!ok[0] && !ok[1] && !ok[2]) {
+            String first = "";
+            for (String e : errs) {
+                if (e != null && !e.isEmpty()) {
+                    first = e;
+                    break;
+                }
+            }
+            throw new IOException(first.isEmpty() ? "Listeler alınamadı." : first);
+        }
         List<String> failed = new ArrayList<>();
-        String firstError = "";
-
-        String[] errHolder = new String[1];
-        boolean okLive = loadSection(host, user, pass, StreamItem.Kind.LIVE,
-                "get_live_categories", "get_live_streams",
-                bundle.liveCategories, bundle.liveItems, errHolder);
-        if (!okLive) {
-            failed.add("Canlı TV");
-            if (firstError.isEmpty()) firstError = errHolder[0];
-        }
-        boolean okVod = loadSection(host, user, pass, StreamItem.Kind.VOD,
-                "get_vod_categories", "get_vod_streams",
-                bundle.vodCategories, bundle.vodItems, errHolder);
-        if (!okVod) {
-            failed.add("Filmler");
-            if (firstError.isEmpty()) firstError = errHolder[0];
-        }
-        boolean okSeries = loadSection(host, user, pass, StreamItem.Kind.SERIES,
-                "get_series_categories", "get_series",
-                bundle.seriesCategories, bundle.seriesItems, errHolder);
-        if (!okSeries) {
-            failed.add("Diziler");
-            if (firstError.isEmpty()) firstError = errHolder[0];
-        }
-
-        if (!okLive && !okVod && !okSeries) {
-            throw new IOException(firstError.isEmpty() ? "Listeler alınamadı." : firstError);
-        }
+        if (!ok[0]) failed.add("Canlı TV");
+        if (!ok[1]) failed.add("Filmler");
+        if (!ok[2]) failed.add("Diziler");
         if (!failed.isEmpty()) {
             StringBuilder w = new StringBuilder("Alınamayan liste: ");
             for (int i = 0; i < failed.size(); i++) {
@@ -284,13 +311,14 @@ public final class XtreamApi {
 
     private static void fetchStreams(String urlStr, StreamItem.Kind kind, Map<String, String> catMap,
                                      List<StreamItem> out) throws IOException {
+        final Map<String, String> pool = new HashMap<>(1024); // tekrarlayan kategori/uzantı/puan metinlerini paylaşır
         HttpURLConnection conn = Http.open(urlStr, CONNECT_MS, READ_MS);
         try (InputStream in = new BufferedInputStream(conn.getInputStream(), 64 * 1024);
              JsonReader reader = new JsonReader(new InputStreamReader(in, UTF8))) {
             reader.setLenient(true);
             JsonToken first = reader.peek();
             if (first == JsonToken.BEGIN_ARRAY) {
-                readStreamArray(reader, kind, catMap, out);
+                readStreamArray(reader, kind, catMap, pool, out);
             } else if (first == JsonToken.BEGIN_OBJECT) {
                 reader.beginObject();
                 while (reader.hasNext()) {
@@ -298,7 +326,7 @@ public final class XtreamApi {
                     if (reader.peek() == JsonToken.BEGIN_ARRAY
                             && ("vod_streams".equals(field) || "live_streams".equals(field)
                             || "streams".equals(field) || "data".equals(field) || "series".equals(field))) {
-                        readStreamArray(reader, kind, catMap, out);
+                        readStreamArray(reader, kind, catMap, pool, out);
                     } else {
                         reader.skipValue();
                     }
@@ -315,17 +343,19 @@ public final class XtreamApi {
     }
 
     private static void readStreamArray(JsonReader reader, StreamItem.Kind kind,
-                                        Map<String, String> catMap, List<StreamItem> out) throws IOException {
+                                        Map<String, String> catMap, Map<String, String> pool,
+                                        List<StreamItem> out) throws IOException {
         reader.beginArray();
         while (reader.hasNext()) {
-            StreamItem item = readStreamItem(reader, kind, catMap);
+            StreamItem item = readStreamItem(reader, kind, catMap, pool);
             if (item != null) out.add(item);
         }
         reader.endArray();
     }
 
     private static StreamItem readStreamItem(JsonReader reader, StreamItem.Kind kind,
-                                             Map<String, String> catMap) throws IOException {
+                                             Map<String, String> catMap, Map<String, String> pool)
+            throws IOException {
         if (reader.peek() != JsonToken.BEGIN_OBJECT) {
             reader.skipValue();
             return null;
@@ -368,7 +398,8 @@ public final class XtreamApi {
 
         return new StreamItem(kind, id,
                 finalName.isEmpty() ? ("İçerik #" + id) : finalName,
-                catId, catTitle, finalIcon, ext, finalRating, "");
+                CacheStore.share(pool, catId), catTitle, finalIcon,
+                CacheStore.share(pool, ext), CacheStore.share(pool, finalRating), "");
     }
 
     // ------------------------------------------------------------------ M3U

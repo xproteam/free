@@ -1,32 +1,35 @@
 package com.iptv.oynatici;
 
 import android.content.Intent;
-import android.net.Uri;
 import android.os.Bundle;
+import android.view.LayoutInflater;
 import android.view.View;
+import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.appcompat.app.AlertDialog;
 
+import java.util.List;
+
 /**
- * Uygulama içi «Kaynak ekle / Hesap» sayfası (IPTV Smarters'taki kullanıcı ekleme ekranı gibi).
- * Aktif listeyi gösterir, kaldırmayı ve Xtream / M3U ile yeni liste eklemeyi sağlar.
+ * «Listeler» sayfası (IPTV Smarters'taki kullanıcı listesi gibi): kayıtlı Xtream / M3U listelerini gösterir;
+ * birine dokununca aktif olur, düzenlenebilir veya silinebilir, yenisi eklenebilir.
+ * Sonuç: RESULT_OK + "refresh" (true = ağdan yeniden indir, false = önbellekten aç).
  */
 public class SourcesActivity extends BaseActivity {
 
-    private Repository repo;
-    private View boxCurrent;
-    private TextView tvCurrent;
     private TextView tvTitle;
     private TextView tvHint;
+    private TextView tvSavedLabel;
+    private LinearLayout llProfiles;
 
     private final ActivityResultLauncher<Intent> loginLauncher = registerForActivityResult(
             new ActivityResultContracts.StartActivityForResult(),
             result -> {
                 if (result.getResultCode() == RESULT_OK) {
-                    setResult(RESULT_OK);
+                    setResult(RESULT_OK, new Intent().putExtra("refresh", true));
                     finish();
                 }
             }
@@ -36,68 +39,79 @@ public class SourcesActivity extends BaseActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_sources);
-        repo = Repository.get(this);
 
-        boxCurrent = findViewById(R.id.boxCurrent);
-        tvCurrent = findViewById(R.id.tvCurrent);
         tvTitle = findViewById(R.id.tvSourcesTitle);
         tvHint = findViewById(R.id.tvSourcesHint);
+        tvSavedLabel = findViewById(R.id.tvSavedLabel);
+        llProfiles = findViewById(R.id.llProfiles);
 
         findViewById(R.id.btnBack).setOnClickListener(v -> finish());
         findViewById(R.id.optXtream).setOnClickListener(v ->
                 loginLauncher.launch(new Intent(this, XtreamLoginActivity.class)));
         findViewById(R.id.optM3u).setOnClickListener(v ->
                 loginLauncher.launch(new Intent(this, M3uLoginActivity.class)));
-        findViewById(R.id.btnRemove).setOnClickListener(v -> confirmRemove());
 
-        showCurrent();
+        showProfiles();
     }
 
-    private void showCurrent() {
-        Account acc = repo.getAccount();
-        if (!acc.hasSource()) {
-            boxCurrent.setVisibility(View.GONE);
-            tvTitle.setText("Kaynak ekle");
+    private void showProfiles() {
+        llProfiles.removeAllViews();
+        List<ProfileStore.Profile> list = ProfileStore.all(this);
+        ProfileStore.Profile active = ProfileStore.active(this);
+
+        if (list.isEmpty()) {
+            tvSavedLabel.setVisibility(View.GONE);
+            tvTitle.setText("Liste ekle");
             tvHint.setText("Yayın listenizi nasıl ekleyeceğinizi seçin.");
             return;
         }
-        tvTitle.setText("Hesap");
-        tvHint.setText("Listeyi değiştirmek için yeni bir kaynak ekleyin.");
-        StringBuilder sb = new StringBuilder();
-        if (acc.isXtream()) {
-            sb.append("Tür: Xtream API\nSunucu: ").append(acc.host).append("\nKullanıcı: ").append(acc.user);
-        } else {
-            sb.append("Tür: M3U / M3U8\n");
-            if (acc.hasRaw) {
-                sb.append("Kaynak: yapıştırılan liste metni");
-            } else {
-                sb.append("Adres: ").append(hostOf(acc.m3uUrl)); // adresteki kullanıcı/şifre ekranda görünmesin
-            }
+        tvSavedLabel.setVisibility(View.VISIBLE);
+        tvTitle.setText("Listeler");
+        tvHint.setText("Kullanmak için bir listeye dokun. İstediğin kadar liste ekleyebilirsin.");
+
+        LayoutInflater inf = LayoutInflater.from(this);
+        for (final ProfileStore.Profile p : list) {
+            View row = inf.inflate(R.layout.item_profile, llProfiles, false);
+            ((TextView) row.findViewById(R.id.tvProfName)).setText(p.name.isEmpty() ? "Liste" : p.name);
+            boolean isActive = active != null && active.id.equals(p.id);
+            row.findViewById(R.id.tvProfActive).setVisibility(isActive ? View.VISIBLE : View.GONE);
+            String sub = p.isXtream()
+                    ? "Xtream  •  " + p.user + "  •  " + Account.hostOnly(p.host)
+                    : "M3U / M3U8  •  " + (p.m3uUrl.isEmpty() ? "yapıştırılan metin" : Account.hostOnly(p.m3uUrl));
+            ((TextView) row.findViewById(R.id.tvProfSub)).setText(sub);
+
+            row.setOnClickListener(v -> {
+                ProfileStore.setActive(this, p.id);
+                // Seçilen liste daha önce indirildiyse önbellekten hemen açılır
+                setResult(RESULT_OK, new Intent().putExtra("refresh", false));
+                finish();
+            });
+            row.findViewById(R.id.btnProfEdit).setOnClickListener(v -> {
+                Intent i = new Intent(this, p.isXtream() ? XtreamLoginActivity.class : M3uLoginActivity.class);
+                i.putExtra("profile_id", p.id);
+                loginLauncher.launch(i);
+            });
+            row.findViewById(R.id.btnProfDelete).setOnClickListener(v -> confirmRemove(p));
+            llProfiles.addView(row);
         }
-        String info = repo.getData().accountInfo;
-        if (info != null && !info.isEmpty()) sb.append("\nDurum: ").append(info);
-        tvCurrent.setText(sb.toString());
-        boxCurrent.setVisibility(View.VISIBLE);
     }
 
-    private static String hostOf(String url) {
-        try {
-            String h = Uri.parse(url).getHost();
-            return (h == null || h.isEmpty()) ? url : h + "/…";
-        } catch (Exception e) {
-            return "…";
-        }
-    }
-
-    private void confirmRemove() {
+    private void confirmRemove(final ProfileStore.Profile p) {
         AlertDialog d = new AlertDialog.Builder(this)
-                .setTitle("Listeyi kaldır")
-                .setMessage("Kayıtlı giriş bilgileri ve önbellekteki liste silinecek. Favorileriniz korunur.")
-                .setPositiveButton("Kaldır", (dialog, which) -> {
-                    repo.clearCache();
-                    Account.clear(this);
-                    setResult(RESULT_OK);
-                    finish();
+                .setTitle("Listeyi sil")
+                .setMessage("«" + p.name + "» silinecek: giriş bilgileri ve önbellekteki liste kaldırılır. "
+                        + "Favorileriniz korunur.")
+                .setPositiveButton("Sil", (dialog, which) -> {
+                    ProfileStore.Profile before = ProfileStore.active(this);
+                    boolean wasActive = before != null && before.id.equals(p.id);
+                    ProfileStore.remove(this, p.id);
+                    if (wasActive) {
+                        // Aktif liste silindi: ana ekran yeni aktif listeyi (varsa) yükler
+                        setResult(RESULT_OK, new Intent().putExtra("refresh", false));
+                        finish();
+                    } else {
+                        showProfiles();
+                    }
                 })
                 .setNegativeButton("Vazgeç", null)
                 .create();

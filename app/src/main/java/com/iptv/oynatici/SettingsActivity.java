@@ -33,7 +33,11 @@ public class SettingsActivity extends BaseActivity {
         findViewById(R.id.rowParental).setOnClickListener(v -> {
             if (ParentalLock.enabled(this)) {
                 askPin("Kilidi kapat — PIN gir", pin -> {
-                    if (ParentalLock.checkPin(this, pin)) {
+                    long wait = ParentalLock.lockedOutMs(this);
+                    if (wait > 0) {
+                        Toast.makeText(this, "Çok fazla yanlış deneme. " + (wait / 1000 + 1) + " sn bekle.",
+                                Toast.LENGTH_SHORT).show();
+                    } else if (ParentalLock.checkPin(this, pin)) {
                         ParentalLock.disable(this);
                         swParental.setChecked(false);
                         Toast.makeText(this, "Yetişkin içerik kilidi kapatıldı.", Toast.LENGTH_SHORT).show();
@@ -54,32 +58,21 @@ public class SettingsActivity extends BaseActivity {
             }
         });
 
-        final android.widget.TextView tvBuf = findViewById(R.id.tvBufferValue);
-        final android.widget.TextView tvUa = findViewById(R.id.tvUaValue);
-        tvBuf.setText(Settings.BUFFER_LABELS[Settings.bufferProfile(this)]);
-        tvUa.setText(Settings.UA_LABELS[Settings.userAgentIndex(this)]);
-        findViewById(R.id.rowBuffer).setOnClickListener(v -> {
-            AlertDialog d = new AlertDialog.Builder(this)
-                    .setTitle("Canlı yayın tamponu")
-                    .setSingleChoiceItems(Settings.BUFFER_LABELS, Settings.bufferProfile(this), (dialog, which) -> {
-                        Settings.setBufferProfile(this, which);
-                        tvBuf.setText(Settings.BUFFER_LABELS[which]);
-                        dialog.dismiss();
-                    })
-                    .create();
-            Ui.show(d);
+        final android.widget.TextView tvFormat = findViewById(R.id.tvFormatVal);
+        final android.widget.TextView tvBuffer = findViewById(R.id.tvBufferVal);
+        final String[] formats = {"TS", "HLS"};
+        final String[] buffers = {"Hızlı", "Dengeli", "Kararlı"};
+        tvFormat.setText(formats[Math.max(0, Math.min(1, Settings.liveFormat(this)))]);
+        tvBuffer.setText(buffers[Math.max(0, Math.min(2, Settings.bufferProfile(this)))]);
+        findViewById(R.id.rowFormat).setOnClickListener(v -> {
+            int next = (Settings.liveFormat(this) + 1) % formats.length;
+            Settings.setLiveFormat(this, next);
+            tvFormat.setText(formats[next]);
         });
-        findViewById(R.id.rowUa).setOnClickListener(v -> {
-            AlertDialog d = new AlertDialog.Builder(this)
-                    .setTitle("Bağlantı kimliği")
-                    .setSingleChoiceItems(Settings.UA_LABELS, Settings.userAgentIndex(this), (dialog, which) -> {
-                        Settings.setUserAgentIndex(this, which);
-                        tvUa.setText(Settings.UA_LABELS[which]);
-                        dialog.dismiss();
-                        Toast.makeText(this, "Listeyi yenileyince geçerli olur.", Toast.LENGTH_SHORT).show();
-                    })
-                    .create();
-            Ui.show(d);
+        findViewById(R.id.rowBuffer).setOnClickListener(v -> {
+            int next = (Settings.bufferProfile(this) + 1) % buffers.length;
+            Settings.setBufferProfile(this, next);
+            tvBuffer.setText(buffers[next]);
         });
 
         findViewById(R.id.btnBack).setOnClickListener(v -> finish());

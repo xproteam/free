@@ -48,7 +48,6 @@ public final class Repository {
 
     private Repository(Context app) {
         this.app = app;
-        Settings.applyUserAgent(app);
         account = Account.load(app);
         favorites = new Favorites(app, account.cacheKey());
     }
@@ -166,12 +165,12 @@ public final class Repository {
                 if (acc.isXtream()) {
                     bundle = XtreamApi.loadAll(acc.host, acc.user, acc.pass);
                 } else if (acc.hasRaw) {
-                    bundle = XtreamApi.loadM3uFile(Account.rawFile(app));
+                    bundle = XtreamApi.loadM3uFile(Account.rawFile(app, acc.profileId));
                 } else {
                     bundle = XtreamApi.loadM3uUrl(acc.m3uUrl);
                 }
-                CacheStore.save(app, acc.cacheKey(), bundle);
                 bundle.savedAt = System.currentTimeMillis();
+                // Önce arayüz güncellenir; GZIP önbellek yazımı (birkaç sn sürebilir) kullanıcıyı bekletmez.
                 main.post(() -> {
                     if (tok != token) return;
                     data = bundle;
@@ -181,6 +180,11 @@ public final class Repository {
                     warning = bundle.warning;
                     fire();
                 });
+                try {
+                    CacheStore.save(app, acc.cacheKey(), bundle);
+                } catch (Throwable ignored) {
+                    // önbellek yazılamadıysa sadece sonraki açılış ağdan yüklenir
+                }
             } catch (final Throwable t) {
                 Log.e(TAG, "Yükleme hatası: " + t.getClass().getSimpleName());
                 final String msg = (t instanceof OutOfMemoryError)

@@ -1,6 +1,5 @@
 package com.iptv.oynatici;
 
-import android.content.SharedPreferences;
 import android.os.Bundle;
 import android.view.View;
 import android.widget.Button;
@@ -17,7 +16,10 @@ public class M3uLoginActivity extends BaseActivity {
     /** Bundan büyük ham metin düzenleme kutusuna yüklenmez (arayüz donmasın). */
     private static final int MAX_PREFILL_CHARS = 200_000;
 
+    public static final String EXTRA_PROFILE_ID = "profile_id";
+
     private boolean rawKeptUntouched = false;
+    private String profileId;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -30,12 +32,18 @@ public class M3uLoginActivity extends BaseActivity {
         final TextView tvNote = findViewById(R.id.tvRawNote);
         Button btnSave = findViewById(R.id.btnSaveM3u);
 
-        final SharedPreferences sp = getSharedPreferences(Account.PREFS, MODE_PRIVATE);
-        etUrl.setText(sp.getString("m3u_url", ""));
+        String editId = getIntent().getStringExtra(EXTRA_PROFILE_ID);
+        ProfileStore.Profile editing = ProfileStore.get(this, editId);
+        if (editing == null || editing.isXtream()) {
+            editing = null;
+            editId = null; // yeni liste: alanlar boş başlar
+        }
+        profileId = editId != null ? editId : ProfileStore.newId();
+        if (editing != null) etUrl.setText(editing.m3uUrl);
 
-        Account acc = Account.load(this);
-        if (acc.hasRaw) {
-            String raw = Account.readRaw(this, MAX_PREFILL_CHARS);
+        java.io.File existingRaw = Account.rawFile(this, profileId);
+        if (editing != null && existingRaw.exists() && existingRaw.length() > 0) {
+            String raw = Account.readRaw(this, profileId, MAX_PREFILL_CHARS);
             if (raw == null) {
                 // Çok büyük: kutuya yükleme, kayıtlı kalsın
                 rawKeptUntouched = true;
@@ -81,22 +89,20 @@ public class M3uLoginActivity extends BaseActivity {
                     return;
                 }
                 try {
-                    Account.writeRaw(this, raw);
+                    Account.writeRaw(this, profileId, raw);
                 } catch (IOException e) {
                     Toast.makeText(this, "Liste kaydedilemedi: " + e.getMessage(), Toast.LENGTH_LONG).show();
                     return;
                 }
             } else if (!keepOldRaw) {
                 // Metin boş, URL dolu: eski ham metni sil ki URL kullanılsın
-                Account.deleteRaw(this);
+                Account.deleteRaw(this, profileId);
             }
 
-            sp.edit()
-                    .putString("active_mode", Account.MODE_M3U)
-                    .putString("m3u_url", url)
-                    .apply();
-
-            setResult(RESULT_OK);
+            String label = !url.isEmpty() ? Account.hostOnly(url) : "Yapıştırılan liste";
+            ProfileStore.upsert(this, new ProfileStore.Profile(profileId, label, Account.MODE_M3U,
+                    "", "", "", url));
+            setResult(RESULT_OK, new android.content.Intent().putExtra("refresh", true));
             finish();
         });
     }

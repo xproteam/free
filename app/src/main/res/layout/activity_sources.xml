@@ -91,49 +91,24 @@
                 android:textColor="@color/text_secondary"
                 android:textSize="12sp" />
 
-            <!-- Aktif kaynak -->
-            <LinearLayout
-                android:id="@+id/boxCurrent"
-                android:layout_width="match_parent"
+            <!-- Kayıtlı listeler -->
+            <TextView
+                android:id="@+id/tvSavedLabel"
+                android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="14dp"
-                android:orientation="vertical"
-                android:padding="14dp"
-                android:background="@drawable/bg_input"
-                android:visibility="gone">
+                android:text="KAYITLI LİSTELER"
+                android:textColor="@color/accent"
+                android:textSize="10sp"
+                android:textStyle="bold"
+                android:letterSpacing="0.12"
+                android:visibility="gone" />
 
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="AKTİF LİSTE"
-                    android:textColor="@color/accent"
-                    android:textSize="10sp"
-                    android:textStyle="bold"
-                    android:letterSpacing="0.12" />
-
-                <TextView
-                    android:id="@+id/tvCurrent"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="6dp"
-                    android:textColor="@color/text_primary"
-                    android:textSize="13sp"
-                    android:lineSpacingExtra="3dp" />
-
-                <Button
-                    android:id="@+id/btnRemove"
-                    android:layout_width="wrap_content"
-                    android:layout_height="36dp"
-                    android:layout_marginTop="10dp"
-                    android:minWidth="0dp"
-                    android:paddingStart="16dp"
-                    android:paddingEnd="16dp"
-                    android:background="@drawable/bg_button_soft"
-                    android:text="Listeyi kaldır"
-                    android:textAllCaps="false"
-                    android:textSize="12sp"
-                    android:textColor="@color/danger" />
-            </LinearLayout>
+            <LinearLayout
+                android:id="@+id/llProfiles"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical" />
 
             <!-- Seçenekler -->
             <LinearLayout
@@ -153,7 +128,7 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Xtream Codes API ile giriş"
+                    android:text="Yeni Xtream Codes listesi ekle"
                     android:textColor="@color/text_primary"
                     android:textSize="15sp" />
 
@@ -183,7 +158,7 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="M3U / M3U8 ekle"
+                    android:text="Yeni M3U / M3U8 listesi ekle"
                     android:textColor="@color/text_primary"
                     android:textSize="15sp" />
 

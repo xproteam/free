@@ -20,8 +20,8 @@
             android:minWidth="0dp"
             android:text="Geri"
             android:textSize="12sp"
-            android:backgroundTint="#1E293B"
-            android:textColor="#E2E8F0" />
+            android:backgroundTint="#241F33"
+            android:textColor="#E6DFF0" />
 
         <TextView
             android:id="@+id/tvSeriesTitle"
@@ -29,7 +29,7 @@
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:layout_marginStart="12dp"
-            android:textColor="#F8FAFC"
+            android:textColor="#F4EFE8"
             android:textSize="17sp"
             android:textStyle="bold"
             android:maxLines="2"
@@ -41,7 +41,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginBottom="8dp"
-        android:textColor="#94A3B8"
+        android:textColor="#A39BB0"
         android:textSize="12sp"
         android:maxLines="4"
         android:ellipsize="end"
@@ -52,7 +52,7 @@
         android:layout_width="match_parent"
         android:layout_height="46dp"
         android:background="@drawable/bg_input"
-        android:popupBackground="#121722"
+        android:popupBackground="#16141F"
         android:visibility="gone" />
 
     <TextView
@@ -62,7 +62,7 @@
         android:layout_marginTop="8dp"
         android:layout_marginBottom="4dp"
         android:text="Bölümler yükleniyor..."
-        android:textColor="#94A3B8"
+        android:textColor="#A39BB0"
         android:textSize="12sp" />
 
     <ProgressBar

@@ -33,9 +33,13 @@ public class MainActivity extends BaseActivity {
             new ActivityResultContracts.StartActivityForResult(),
             result -> {
                 if (result.getResultCode() == RESULT_OK) {
+                    // refresh=true: yeni/düzenlenen liste → ağdan indir; false: kayıtlı listeye geçiş → önbellekten aç
+                    boolean refresh = result.getData() == null || result.getData().getBooleanExtra("refresh", true);
                     repo.reloadAccount();
+                    resumeBundle = null;
                     if (repo.getAccount().hasSource()) {
-                        repo.refresh();
+                        if (refresh) repo.refresh();
+                        else repo.loadInitial();
                     }
                 }
             }
@@ -64,6 +68,7 @@ public class MainActivity extends BaseActivity {
         findViewById(R.id.tileFav).setOnClickListener(v -> openBrowse(BrowseActivity.MODE_FAV));
         findViewById(R.id.btnFavTop).setOnClickListener(v -> openBrowse(BrowseActivity.MODE_FAV));
         findViewById(R.id.btnSearch).setOnClickListener(v -> openBrowse(BrowseActivity.MODE_ALL));
+        findViewById(R.id.btnHistory).setOnClickListener(v -> openBrowse(BrowseActivity.MODE_HISTORY));
         findViewById(R.id.btnUser).setOnClickListener(v -> showSourceChooser());
         findViewById(R.id.tileSources).setOnClickListener(v -> showSourceChooser());
         findViewById(R.id.tileSettings).setOnClickListener(v ->
@@ -124,10 +129,9 @@ public class MainActivity extends BaseActivity {
 
         Account acc = repo.getAccount();
         String label;
-        if (acc.isXtream()) {
-            label = "Aktif liste: Xtream API";
-        } else if (acc.isM3u()) {
-            label = "Aktif liste: M3U / M3U8";
+        if (acc.isXtream() || acc.isM3u()) {
+            String kind = acc.isXtream() ? "Xtream" : "M3U";
+            label = "Aktif liste: " + (acc.profileName.isEmpty() ? kind : acc.profileName + " (" + kind + ")");
         } else {
             label = "Kaynak seçilmedi";
         }
@@ -139,21 +143,21 @@ public class MainActivity extends BaseActivity {
 
         if (repo.isLoading()) {
             progressBar.setVisibility(View.VISIBLE);
-            tvStatus.setTextColor(0xFF93A0B5);
+            tvStatus.setTextColor(0xFFA39BB0);
             tvStatus.setText(repo.getMessage());
         } else {
             progressBar.setVisibility(View.GONE);
             if (!repo.getError().isEmpty()) {
-                tvStatus.setTextColor(0xFFE5707A);
+                tvStatus.setTextColor(0xFFFF6B6B);
                 tvStatus.setText("Hata: " + repo.getError());
             } else if (!acc.hasSource()) {
-                tvStatus.setTextColor(0xFF93A0B5);
+                tvStatus.setTextColor(0xFFA39BB0);
                 tvStatus.setText("Başlamak için «Listeler» kutusuna dokun.");
             } else if (d.total() == 0) {
-                tvStatus.setTextColor(0xFF93A0B5);
+                tvStatus.setTextColor(0xFFA39BB0);
                 tvStatus.setText("Liste boş. «Yenile» kutusuna dokun.");
             } else {
-                tvStatus.setTextColor(0xFF2DB38A);
+                tvStatus.setTextColor(0xFF5FD38D);
                 tvStatus.setText("Hazır • " + d.total() + " içerik");
             }
         }
@@ -172,31 +176,33 @@ public class MainActivity extends BaseActivity {
     // ------------------------------------------------------------ Devam et (son izlenen)
 
     private void updateResume(ContentBundle d, Account acc) {
+        if (!acc.hasSource() || d.total() == 0) {
+            resumeItem = null;
+            tvResume.setVisibility(View.GONE);
+            return; // liste gelince (freshLaunch hâlâ true ise) otomatik başlatma değerlendirilir
+        }
         if (d != resumeBundle) {
             resumeBundle = d;
-            resumeItem = findLastPlayed(d, acc);
+            List<StreamItem> hist = HistoryStore.list(this, acc.cacheKey());
+            resumeItem = hist.isEmpty() ? null : hist.get(0);
         }
         if (resumeItem == null) {
             tvResume.setVisibility(View.GONE);
         } else {
             tvResume.setText("▶  Devam: " + resumeItem.name);
             tvResume.setVisibility(View.VISIBLE);
-            if (freshLaunch && Settings.autoStart(this)) {
-                freshLaunch = false;
-                playResume(); // «Açılışta son yayını aç» ayarı
+        }
+        if (freshLaunch) {
+            // Yalnızca uygulama ilk açıldığında bir kez: ayar sonradan açılsa bile kendiliğinden oynatma olmaz
+            freshLaunch = false;
+            if (resumeItem != null && Settings.autoStart(this)) {
+                playResume();
             }
         }
     }
 
-    private StreamItem findLastPlayed(ContentBundle d, Account acc) {
-        if (d.total() == 0 || !acc.hasSource()) return null;
-        String saved = Settings.lastPlayed(this);
-        String prefix = acc.cacheKey() + "#";
-        if (!saved.startsWith(prefix)) return null;
-        String fk = saved.substring(prefix.length());
-        for (StreamItem it : d.liveItems) if (it.favKey().equals(fk)) return it;
-        for (StreamItem it : d.vodItems) if (it.favKey().equals(fk)) return it;
-        return null;
+    private static boolean sameStream(StreamItem a, StreamItem b) {
+        return a.kind == b.kind && a.id.equals(b.id) && a.directUrl.equals(b.directUrl);
     }
 
     private void playResume() {
@@ -204,13 +210,17 @@ public class MainActivity extends BaseActivity {
         List<StreamItem> queue = new ArrayList<>();
         int start = 0;
         if (resumeItem.kind == StreamItem.Kind.LIVE) {
+            // Aynı kategorideki kanallar kuyruğa girer (kanal değiştirme çalışsın)
             for (StreamItem s : repo.getData().liveItems) {
                 if (!s.categoryId.equals(resumeItem.categoryId)) continue;
-                if (s == resumeItem) start = queue.size();
+                if (sameStream(s, resumeItem)) start = queue.size();
                 queue.add(s);
             }
-        } else {
-            queue.add(resumeItem);
+        }
+        if (queue.isEmpty() || !sameStream(queue.get(start), resumeItem)) {
+            queue.clear();
+            queue.add(resumeItem); // film, dizi bölümü veya listede artık bulunmayan kanal
+            start = 0;
         }
         PlaybackQueue.set(queue, start);
         startActivity(new Intent(this, PlayerActivity.class));

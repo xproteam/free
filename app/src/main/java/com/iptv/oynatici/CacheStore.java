@@ -10,6 +10,8 @@ import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.List;
 import java.util.zip.GZIPInputStream;
 import java.util.zip.GZIPOutputStream;
@@ -131,16 +133,28 @@ public final class CacheStore {
     private static void readItems(DataInputStream in, StreamItem.Kind kind, List<StreamItem> out)
             throws IOException {
         int n = in.readInt();
+        // Kategori adı/kimliği, uzantı ve puan binlerce öğede tekrar eder: tek örnekte paylaşılır
+        // (220 bin öğede onlarca MB bellek tasarrufu).
+        Map<String, String> pool = new HashMap<>(1024);
         for (int i = 0; i < n; i++) {
             String id = in.readUTF();
             String name = in.readUTF();
-            String catId = in.readUTF();
-            String catName = in.readUTF();
+            String catId = share(pool, in.readUTF());
+            String catName = share(pool, in.readUTF());
             String icon = in.readUTF();
-            String ext = in.readUTF();
-            String rating = in.readUTF();
+            String ext = share(pool, in.readUTF());
+            String rating = share(pool, in.readUTF());
             String direct = in.readUTF();
             out.add(new StreamItem(kind, id, name, catId, catName, icon, ext, rating, direct));
         }
+    }
+
+    static String share(Map<String, String> pool, String s) {
+        if (s.isEmpty()) return "";
+        if (s.length() > 64) return s;
+        String have = pool.get(s);
+        if (have != null) return have;
+        pool.put(s, s);
+        return s;
     }
 }

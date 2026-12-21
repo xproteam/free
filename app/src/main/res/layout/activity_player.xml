@@ -76,7 +76,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="1dp"
-                    android:textColor="#CFD8E6"
+                    android:textColor="#D8D0E4"
                     android:textSize="12sp"
                     android:singleLine="true"
                     android:ellipsize="end"
@@ -118,6 +118,18 @@
             android:clickable="true"
             android:focusable="true"
             android:contentDescription="btnChannels"
+            />
+        <ImageView
+            android:id="@+id/btnPip"
+            android:layout_width="44dp"
+            android:layout_height="44dp"
+            android:layout_marginStart="4dp"
+            android:padding="10dp"
+            android:src="@drawable/ic_pip"
+            android:background="@drawable/bg_ctrl_btn"
+            android:clickable="true"
+            android:focusable="true"
+            android:contentDescription="btnPip"
             />
         <ImageView
             android:id="@+id/btnExternal"
@@ -172,6 +184,7 @@
             android:layout_marginStart="14dp"
             android:padding="16dp"
             android:src="@drawable/ic_pause"
+            android:tint="#1A1206"
             android:background="@drawable/bg_ctrl_big"
             android:clickable="true"
             android:focusable="true"
@@ -243,7 +256,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginStart="8dp"
-                        android:textColor="#CFD8E6"
+                        android:textColor="#D8D0E4"
                         android:textSize="12sp" />
                 </LinearLayout>
 
@@ -262,7 +275,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="4dp"
-                    android:textColor="#AEB9CC"
+                    android:textColor="#B5ADC3"
                     android:textSize="11sp"
                     android:singleLine="true"
                     android:ellipsize="end" />
@@ -388,31 +401,6 @@
             android:contentDescription="btnSleep"
             />
 
-        <ImageView
-            android:id="@+id/btnLast"
-            android:layout_width="42dp"
-            android:layout_height="42dp"
-            android:layout_marginEnd="8dp"
-            android:padding="9dp"
-            android:src="@drawable/ic_swap"
-            android:background="@drawable/bg_ctrl_btn"
-            android:clickable="true"
-            android:focusable="true"
-            android:contentDescription="btnLast"
-            />
-        <ImageView
-            android:id="@+id/btnPip"
-            android:layout_width="42dp"
-            android:layout_height="42dp"
-            android:layout_marginEnd="8dp"
-            android:padding="9dp"
-            android:src="@drawable/ic_pip"
-            android:background="@drawable/bg_ctrl_btn"
-            android:clickable="true"
-            android:focusable="true"
-            android:contentDescription="btnPip"
-            />
-
                 <View
                     android:layout_width="0dp"
                     android:layout_height="1dp"
@@ -529,15 +517,15 @@
         </FrameLayout>
     </LinearLayout>
 
-    <!-- Kilit açma -->
+    <!-- Kilit açma: ekran kilitliyken her zaman görünür (sönük); dokununca parlar -->
     <ImageView
         android:id="@+id/btnUnlock"
-        android:layout_width="52dp"
-        android:layout_height="52dp"
+        android:layout_width="58dp"
+        android:layout_height="58dp"
         android:layout_gravity="bottom|start"
         android:layout_margin="18dp"
-        android:padding="13dp"
-        android:src="@drawable/ic_lock_open"
+        android:padding="15dp"
+        android:src="@drawable/ic_lock"
         android:background="@drawable/bg_ctrl_btn"
         android:clickable="true"
         android:focusable="true"

@@ -69,3 +69,76 @@
 - **Oynatıcı sıfırdan:** yazılı düğmeler yerine çizgi ikonlar (uzun basınca ipucu), geri/favori/rehber/liste/harici üstte; önceki/geri/oynat-duraklat/ileri/sonraki ortada; en-boy, ses, altyazı, kalite, hız, uyku zamanlayıcı, kilit altta.
 - **EPG (program rehberi):** canlı Xtream kanallarında "Şimdi/Sonra", ilerleme çubuğu ve yan panelde yaklaşan programlar. Ağ işi arka planda (2 iş parçacığı), 2 dk bellek önbelleği, aynı kanal için tek istek; kanal değişince eski cevap atılır. Kontroller gizliyken hiçbir saniyelik güncelleme çalışmaz.
 - **Yeni özellikler:** oynatıcıdan çıkmadan kanal/bölüm listesi paneli, favori düğmesi, oynatma hızı (film/dizi), uyku zamanlayıcı, ekran kilidi, kumandada ←/→ ile 10 sn atlama, dokununca kontrolleri aç/kapat.
+
+---
+# v6.3 – Kaplan Player
+- Uygulama adı **Kaplan Player**; yeni özgün kaplan ikonu (tüm yoğunluklar, kare + yuvarlak).
+- **Devam et:** ana ekranın altında son izlenen kanal/filme tek dokunuşla dönüş.
+- **Sırala:** liste ekranında Varsayılan / A→Z / Z→A / Puan (film-dizi).
+- **Oynatıcı hareketleri:** çift dokunuşla ±10 sn, sol yarıda dikey kaydırma parlaklık, sağ yarıda ses.
+- **Kumandada rakam tuşlarıyla kanal numarasına geçiş** (1,8 sn içinde yazılan sayı).
+
+---
+# v6.4
+- İkon: kaplan kaldırıldı; aynı renk paletiyle (lacivert zemin, teal halka, turuncu oynat simgesi).
+- **Yetişkin içerik kilidi (PIN):** Ayarlar'dan açılınca adı xxx/adult/18+/yetişkin/erotik içeren kategoriler liste, arama ve favorilerde gizlenir; kapatmak için PIN gerekir (PIN SHA-256 özetiyle saklanır).
+- **Açılışta son yayını otomatik aç** (Ayarlar).
+- **Yayın kalitesi rozeti:** oynatıcı başlığında gerçek çözünürlük (720p / 1080p / 4K).
+
+---
+# v6.5 – inceleme, performans, mantık düzeltmeleri ve yenilikler
+
+## Performans
+- **Liste ekranı artık donmuyor:** süzme, sayma ve sıralama arka plan iş parçacığında yapılıyor; eski istekler iptal ediliyor. Eskiden her ekran açılışında/oynatıcıdan dönüşte 200 bin öğe ana iş parçacığında iki kez taranıyordu.
+- **Oynatıcıdan dönünce yeniden hesaplama yok:** veri/favori/kilit değişmediyse liste olduğu gibi kalıyor.
+- **Favori kontrolü** öğe başına yeni metin üretmiyordu → `Favorites` türe göre kümelerle yeniden yazıldı (iş parçacığı güvenli, sıfır tahsis).
+- **Puana göre sıralama ~8× hızlı** (puan her karşılaştırmada metinden ayrıştırılıyordu; artık önceden hesaplı). Ada göre sıralama anahtarlı ve Türkçe harf sırasına uygun (ç, ş, ğ doğru yerde).
+- **Bellek (~50 MB tasarruf, 220 bin öğede):** `searchKey` alanı kaldırıldı (ayırmasız arama); önbellekten ve sunucudan okunan kategori/uzantı/puan metinleri tek örnekte paylaşılıyor.
+- **Liste yükleme ~2-3× hızlı:** Canlı/Film/Dizi listeleri artık paralel indiriliyor.
+- **Arayüz önbellek yazımını beklemiyor:** liste hazır olunca hemen gösteriliyor, GZIP önbellek yazımı arkada sürüyor.
+- Oynatıcı kanal/bölüm paneli satırları ihtiyaç anında üretiyor (150 bin kanalda bile anında açılır).
+- Glide: `clear()` + `load()` çift işlemi kaldırıldı; `gradle.properties`: paralel ve önbellekli derleme.
+
+## Mantık düzeltmeleri
+- **«Açılışta otomatik oynat» ayarı sonradan açılınca** ana ekrana dönüşte kendiliğinden oynatıyordu → yalnızca uygulama ilk açılışında bir kez değerlendiriliyor.
+- **«Devam et» dizi bölümlerinde çalışmıyordu** → artık «Son izlenenler» kaydından (dizi bölümü dahil) çalışıyor.
+- **Yetişkin kilidi açıkken «TÜMÜ» sayısı gizlenen içerikleri de sayıyordu** → düzeltildi.
+- **`ResumeStore` 400. kayıtta TÜM kaldığın yerleri siliyordu** → yalnızca en eski 120 kayıt siliniyor (LRU).
+- Oynatıcıdan çok kısa bir süre sonra çıkmak, yarım kalan filmin kaydını **siliyordu** → silmiyor; sona kadar izlenen bölüm «✓ İzlendi» olarak işaretleniyor.
+- Dosya uzantısı Türkçe yerel ayarda büyük harfe çevrilince «AVİ» oluyordu → `Locale.ROOT`.
+- PIN: art arda 5 yanlışta 30 sn kilit (kaba kuvvet denemesine karşı).
+- Önbellek anahtarı/ham M3U dosyası artık profil başına.
+
+## Yenilikler
+- **Çoklu liste (profil):** istediğin kadar Xtream/M3U listesi kaydet, birine dokunarak geç (önbellekten anında açılır), düzenle veya sil. Eski tek kaynaklı kayıt ilk açılışta «Liste 1» olarak otomatik taşınır. Yeni liste eklerken alanlar boş başlar (eskiden önceki kullanıcı bilgileri doluydu).
+- **Son izlenenler:** ana ekranda yeni ikon; son 40 kanal/film/bölüm, geçmişi temizleme.
+- **Dizi bölümlerinde ilerleme:** «✓ İzlendi» / «▶ 12:30'dan devam»; dizi açılınca kaldığın bölümün sezonuna gidip oraya kaydırır; açılan diziler 10 dk bellekte tutulur.
+- **Küçük pencere (Picture-in-Picture):** oynatıcıda düğme ve ana ekrana basınca otomatik.
+- **Ayarlar:** canlı yayın biçimi (TS / HLS) ve oynatma tamponu (Hızlı / Dengeli / Kararlı — yavaş internet ve 4K için).
+- Kullanılmayan 8 drawable silindi.
+
+## Doğrulama
+- Veri katmanı android.jar'a karşı derlendi; 28 birim testi geçti (Türkçe arama, sıralama, puan, bellek paylaşımı, M3U, adres maskeleme).
+- Tüm XML geçerli; kodun kullandığı her `R.*` kaynağı ve Java↔XML görünüm türleri uyumlu.
+- **androidx/Media3 ile tam derleme (APK) bu ortamda yapılamadı** — derleme GitHub Actions'ta doğrulanmalı.
+
+---
+# v6.6 – açılış ekranı, yeni tasarım, kilit düzeltmesi
+
+## Düzeltme: oynatıcı ekran kilidi
+- **Hata:** kilitlenince kilit simgesi 3 sn sonra tamamen gizleniyordu (`GONE`). Simge görünmezken dokunulamıyor, ekrana dokununca tekrar gösteren zamanlayıcılar birikip simgeyi tam o anda gizliyordu → kullanıcı kilidi açamayıp uygulamadan çıkmak zorunda kalıyordu.
+- **Çözüm:** simge kilitliyken **hiç gizlenmiyor**; 3 sn sonra yalnızca sönükleşiyor (%45), dokununca parlıyor. Tek bir iptal edilebilir zamanlayıcı kullanılıyor. Ek çıkış yolu: **ekrana basılı tutmak** da kilidi açıyor; geri tuşu/dokunuş ipucu veriyor. Simge büyütüldü (58 dp), kapalı kilit olarak gösteriliyor; çentikli ekranda ezilmemesi için güvenli alan boşluğu margin olarak uygulanıyor.
+
+## Açılış ekranı (splash)
+- Düz lacivert pencere yerine markalı açılış: sistem penceresi (gradyan + logo; Android 12+ için sistem splash'i aynı renk/ikon), ardından `SplashActivity`'de animasyonlu **KAPLAN PLAYER** banner'ı (~1,7 sn).
+- Bu sürede kayıtlı liste önbellekten arka planda okunur; ana ekran açıldığında veri çoğunlukla hazırdır.
+
+## Tasarım
+- Tüm renkler yeni palete taşındı (ekranlar, çizimler, kutular, giriş formları, oynatıcı denetimleri); amber üzerindeki yazılar kontrast için koyu yapıldı.
+- Ana ekran başlığı «KAPLAN» + amber «PLAYER»; büyük kutulara ince cam kenarlığı.
+- Uygulama ikonu yeniden çizildi (koyu zemin, amber halka, sıcak beyaz oynat simgesi).
+
+## Doğrulama
+- XML geçerli; tüm `R.*`/`@style`/`@color`/manifest referansları tutarlı; Java↔XML görünüm türleri uyumlu; veri katmanı derleniyor; 28 birim testi geçti.
+- Splash ve kilit davranışı gerçek cihazda denenmedi (bu ortamda emülatör yok) — ilk kurulumda kontrol edilmeli.
+

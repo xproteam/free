@@ -34,8 +34,32 @@ public final class ParentalLock {
         sp(c).edit().putBoolean("on", false).remove("pin").apply();
     }
 
+    private static final int MAX_TRIES = 5;
+    private static final long LOCKOUT_MS = 30_000L;
+
+    /** Kaba kuvvet denemesine karşı: art arda 5 yanlıştan sonra 30 sn kilitlenir. Kalan süreyi (ms) verir. */
+    public static long lockedOutMs(Context c) {
+        long until = sp(c).getLong("lock_until", 0L);
+        long left = until - System.currentTimeMillis();
+        return left > 0 ? left : 0L;
+    }
+
     public static boolean checkPin(Context c, String pin) {
-        return hash(pin).equals(sp(c).getString("pin", ""));
+        if (lockedOutMs(c) > 0) return false;
+        boolean ok = hash(pin).equals(sp(c).getString("pin", ""));
+        SharedPreferences.Editor e = sp(c).edit();
+        if (ok) {
+            e.remove("tries").remove("lock_until");
+        } else {
+            int tries = sp(c).getInt("tries", 0) + 1;
+            if (tries >= MAX_TRIES) {
+                e.putInt("tries", 0).putLong("lock_until", System.currentTimeMillis() + LOCKOUT_MS);
+            } else {
+                e.putInt("tries", tries);
+            }
+        }
+        e.apply();
+        return ok;
     }
 
     public static boolean isAdultName(String name) {

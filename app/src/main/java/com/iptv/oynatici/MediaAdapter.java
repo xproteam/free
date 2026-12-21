@@ -29,6 +29,17 @@ public class MediaAdapter extends RecyclerView.Adapter<MediaAdapter.MediaViewHol
     public static final int STYLE_POSTER = 1;   // afiş ızgarası: film, dizi
     public static final int STYLE_CHANNEL = 2;  // logolu kanal kartı ızgarası
 
+    /** Satır görünümünde alt bilgiye eklenecek kısa metin (örn. «✓ İzlendi»); null/boş = ekleme. */
+    public interface MetaProvider {
+        String extraMeta(StreamItem item);
+    }
+
+    private MetaProvider metaProvider;
+
+    public void setMetaProvider(MetaProvider p) {
+        this.metaProvider = p;
+    }
+
     private List<StreamItem> items = new ArrayList<>();
     private final Listener listener;
     private final int style;
@@ -89,7 +100,7 @@ public class MediaAdapter extends RecyclerView.Adapter<MediaAdapter.MediaViewHol
             boolean row = style == STYLE_ROW;
             holder.tvFav.setText(fav ? "♥" : (row ? "☆" : "♡"));
             holder.tvFav.setTextColor(fav ? (row ? 0xFFD9B44A : 0xFFE0687A)
-                    : (row ? 0xFF7A869B : 0xFFFFFFFF));
+                    : (row ? 0xFF8B8399 : 0xFFFFFFFF));
         }
 
         holder.itemView.setOnClickListener(v -> {
@@ -109,7 +120,6 @@ public class MediaAdapter extends RecyclerView.Adapter<MediaAdapter.MediaViewHol
     }
 
     private void bindPoster(MediaViewHolder holder, StreamItem item) {
-        Glide.with(holder.ivLogo.getContext()).clear(holder.ivLogo);
         String icon = item.icon.trim();
         if (!icon.isEmpty()) {
             Glide.with(holder.ivLogo.getContext())
@@ -122,6 +132,7 @@ public class MediaAdapter extends RecyclerView.Adapter<MediaAdapter.MediaViewHol
                     .centerCrop()
                     .into(holder.ivLogo);
         } else {
+            Glide.with(holder.ivLogo.getContext()).clear(holder.ivLogo); // eski isteği iptal et
             holder.ivLogo.setImageResource(R.drawable.bg_poster_placeholder);
         }
 
@@ -137,7 +148,6 @@ public class MediaAdapter extends RecyclerView.Adapter<MediaAdapter.MediaViewHol
     }
 
     private void bindChannel(MediaViewHolder holder, StreamItem item) {
-        Glide.with(holder.ivLogo.getContext()).clear(holder.ivLogo);
         String icon = item.icon.trim();
         if (!icon.isEmpty()) {
             Glide.with(holder.ivLogo.getContext())
@@ -148,27 +158,26 @@ public class MediaAdapter extends RecyclerView.Adapter<MediaAdapter.MediaViewHol
                     .fitCenter()
                     .into(holder.ivLogo);
         } else {
+            Glide.with(holder.ivLogo.getContext()).clear(holder.ivLogo);
             holder.ivLogo.setImageResource(R.mipmap.ic_launcher_round);
         }
     }
 
     private void bindRow(MediaViewHolder holder, StreamItem item) {
         if (item.kind == StreamItem.Kind.LIVE) {
-            holder.accentBar.setBackgroundColor(0xFF2DB38A);
+            holder.accentBar.setBackgroundColor(0xFFF2711C);
             holder.tvBadge.setText("CANLI");
-            holder.tvBadge.setTextColor(0xFF2DB38A);
+            holder.tvBadge.setTextColor(0xFFFF8A3D);
         } else if (item.kind == StreamItem.Kind.VOD) {
-            holder.accentBar.setBackgroundColor(0xFF3B82B8);
+            holder.accentBar.setBackgroundColor(0xFF7C5CE6);
             holder.tvBadge.setText("FİLM");
-            holder.tvBadge.setTextColor(0xFF6BA6D1);
+            holder.tvBadge.setTextColor(0xFFA48BF5);
         } else {
-            holder.accentBar.setBackgroundColor(0xFFC48A2C);
+            holder.accentBar.setBackgroundColor(0xFF14A38B);
             holder.tvBadge.setText(item.hasDirectUrl() ? "BÖLÜM" : "DİZİ");
-            holder.tvBadge.setTextColor(0xFFD6A546);
+            holder.tvBadge.setTextColor(0xFF4CC9B0);
         }
 
-        // Geri dönüştürülen görünümde eski logo yüklemesini iptal et (yanlış logo gösterimini önler)
-        Glide.with(holder.ivLogo.getContext()).clear(holder.ivLogo);
         String icon = item.icon.trim();
         if (!icon.isEmpty()) {
             if (item.kind == StreamItem.Kind.LIVE) {
@@ -192,6 +201,7 @@ public class MediaAdapter extends RecyclerView.Adapter<MediaAdapter.MediaViewHol
                         .into(holder.ivLogo);
             }
         } else {
+            Glide.with(holder.ivLogo.getContext()).clear(holder.ivLogo);
             holder.ivLogo.setImageResource(R.mipmap.ic_launcher_round);
         }
 
@@ -201,11 +211,18 @@ public class MediaAdapter extends RecyclerView.Adapter<MediaAdapter.MediaViewHol
         }
         if (!item.ext.isEmpty()) {
             if (meta.length() > 0) meta.append(" • ");
-            meta.append(item.ext.toUpperCase());
+            meta.append(item.ext.toUpperCase(java.util.Locale.ROOT));
         }
         if (!item.rating.isEmpty() && !"0".equals(item.rating) && !"0.0".equals(item.rating)) {
             if (meta.length() > 0) meta.append(" • ");
             meta.append("★ ").append(item.rating);
+        }
+        if (metaProvider != null) {
+            String extra = metaProvider.extraMeta(item);
+            if (extra != null && !extra.isEmpty()) {
+                if (meta.length() > 0) meta.append(" • ");
+                meta.append(extra);
+            }
         }
         if (meta.length() == 0) {
             meta.append("ID: ").append(item.id);

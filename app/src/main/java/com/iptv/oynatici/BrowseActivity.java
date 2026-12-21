@@ -16,19 +16,27 @@ import android.widget.ProgressBar;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import androidx.appcompat.app.AlertDialog;
 import androidx.recyclerview.widget.GridLayoutManager;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.HashSet;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
-/** Canlı TV / Filmler / Diziler / Favoriler: solda kategori paneli, sağda liste veya afiş ızgarası. */
+/**
+ * Canlı TV / Filmler / Diziler / Favoriler / Arama / Son izlenenler.
+ * Solda kategori paneli, sağda liste veya afiş ızgarası.
+ * Süzme, sayma ve sıralama arka plan iş parçacığında yapılır (yüz binlerce öğede bile arayüz takılmaz).
+ */
 public class BrowseActivity extends BaseActivity
         implements MediaAdapter.Listener, CategoryAdapter.Listener {
 
@@ -38,13 +46,14 @@ public class BrowseActivity extends BaseActivity
     public static final String MODE_SERIES = "series";
     public static final String MODE_FAV = "fav";
     public static final String MODE_ALL = "all";
+    public static final String MODE_HISTORY = "history";
 
     private static final String CAT_ALL = "__all";
     private static final String CAT_FAV = "__fav";
     private static final String STATE_CAT = "cat";
     private static final long SEARCH_DEBOUNCE_MS = 250L;
 
-    private enum Mode {LIVE, VOD, SERIES, FAV, ALL}
+    private enum Mode {LIVE, VOD, SERIES, FAV, ALL, HISTORY}
 
     private Repository repo;
     private Mode mode = Mode.LIVE;
@@ -65,11 +74,6 @@ public class BrowseActivity extends BaseActivity
 
     private static final String[] SORT_LABELS = {"Sırala: Varsayılan", "Sırala: A → Z", "Sırala: Z → A", "Sırala: Puan"};
     private int sortMode = 0;
-    private int filterToken = 0;
-    private final java.util.concurrent.ExecutorService filterExec = java.util.concurrent.Executors.newSingleThreadExecutor();
-    private ContentBundle countsFor;
-    private boolean countsHide;
-    private final Map<String, Integer> countsCache = new HashMap<>();
     private boolean hideAdult;
     private Set<String> adultLive = new HashSet<>();
     private Set<String> adultVod = new HashSet<>();
@@ -78,8 +82,54 @@ public class BrowseActivity extends BaseActivity
 
     private String selectedCat = CAT_ALL;
     private final Handler handler = new Handler(Looper.getMainLooper());
-    private final Runnable filterRunnable = this::applyFilters;
+    private final ExecutorService filterExec = Executors.newSingleThreadExecutor();
+    private int filterGen = 0;
+
+    // Ekranda gösterilen verinin «parmak izi»: değişmediyse geri dönüşte hiçbir şey yeniden hesaplanmaz
+    private ContentBundle shownData;
+    private Favorites shownFav;
+    private int shownFavVersion = -1;
+    private boolean shownAdult;
+
+    private final Runnable filterRunnable = () -> rebuild(true);
     private final Repository.Listener repoListener = this::onRepoChanged;
+
+    /** Arka plana verilen girdilerin değişmez kopyası. */
+    private static final class Snapshot {
+        final Context app;
+        final Mode mode;
+        final ContentBundle data;
+        final Favorites favs;
+        final String query;
+        final String selectedCat;
+        final int sortMode;
+        final Set<String> adultLive;
+        final Set<String> adultVod;
+        final Set<String> adultSeries;
+        final String scope;
+
+        Snapshot(Context app, Mode mode, ContentBundle data, Favorites favs, String query, String selectedCat,
+                 int sortMode, Set<String> adultLive, Set<String> adultVod, Set<String> adultSeries,
+                 String scope) {
+            this.app = app;
+            this.mode = mode;
+            this.data = data;
+            this.favs = favs;
+            this.query = query;
+            this.selectedCat = selectedCat;
+            this.sortMode = sortMode;
+            this.adultLive = adultLive;
+            this.adultVod = adultVod;
+            this.adultSeries = adultSeries;
+            this.scope = scope;
+        }
+    }
+
+    private static final class Result {
+        List<CategoryAdapter.Entry> entries; // null: kategori paneli yok
+        String selectedCat;
+        List<StreamItem> items = new ArrayList<>();
+    }
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -93,6 +143,7 @@ public class BrowseActivity extends BaseActivity
         else if (MODE_SERIES.equals(m)) mode = Mode.SERIES;
         else if (MODE_FAV.equals(m)) mode = Mode.FAV;
         else if (MODE_ALL.equals(m)) mode = Mode.ALL;
+        else if (MODE_HISTORY.equals(m)) mode = Mode.HISTORY;
         else mode = Mode.LIVE;
         if (mode == Mode.VOD || mode == Mode.SERIES) style = MediaAdapter.STYLE_POSTER;
         else if (mode == Mode.LIVE) style = MediaAdapter.STYLE_CHANNEL;
@@ -115,12 +166,17 @@ public class BrowseActivity extends BaseActivity
         sidebar = findViewById(R.id.sidebar);
 
         btnSort = findViewById(R.id.btnSort);
-        btnSort.setText(SORT_LABELS[sortMode]);
-        btnSort.setOnClickListener(v -> {
-            sortMode = (sortMode + 1) % (style == MediaAdapter.STYLE_POSTER ? 4 : 3);
+        if (mode == Mode.HISTORY) {
+            btnSort.setText("Geçmişi temizle");
+            btnSort.setOnClickListener(v -> confirmClearHistory());
+        } else {
             btnSort.setText(SORT_LABELS[sortMode]);
-            applyFilters();
-        });
+            btnSort.setOnClickListener(v -> {
+                sortMode = (sortMode + 1) % (style == MediaAdapter.STYLE_POSTER ? 4 : 3);
+                btnSort.setText(SORT_LABELS[sortMode]);
+                rebuild(true);
+            });
+        }
         tvTitle.setText(titleForMode());
         btnBack.setOnClickListener(v -> finish());
 
@@ -133,24 +189,11 @@ public class BrowseActivity extends BaseActivity
             rvItems.setLayoutManager(new GridLayoutManager(this, computeSpan()));
         }
         rvItems.setAdapter(itemsAdapter);
-        if (style != MediaAdapter.STYLE_ROW) {
-            // Hızlı kaydırmada görsel indirmeyi duraklat, durunca sürdür: akıcı kaydırma
-            rvItems.addOnScrollListener(new RecyclerView.OnScrollListener() {
-                @Override
-                public void onScrollStateChanged(@androidx.annotation.NonNull RecyclerView rv, int state) {
-                    if (state == RecyclerView.SCROLL_STATE_SETTLING) {
-                        com.bumptech.glide.Glide.with(BrowseActivity.this).pauseRequests();
-                    } else if (state == RecyclerView.SCROLL_STATE_IDLE) {
-                        com.bumptech.glide.Glide.with(BrowseActivity.this).resumeRequests();
-                    }
-                }
-            });
-        }
 
         categoryAdapter = new CategoryAdapter(this);
         rvCategories.setLayoutManager(new LinearLayoutManager(this));
         rvCategories.setAdapter(categoryAdapter);
-        if (mode == Mode.FAV || mode == Mode.ALL) {
+        if (!hasSidebar()) {
             sidebar.setVisibility(View.GONE);
         }
         if (mode == Mode.ALL) {
@@ -159,41 +202,25 @@ public class BrowseActivity extends BaseActivity
                     android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE);
         }
 
-        etCatSearch.addTextChangedListener(new TextWatcher() {
-            @Override
-            public void beforeTextChanged(CharSequence s, int start, int count, int after) {
-            }
-
+        etCatSearch.addTextChangedListener(new SimpleWatcher() {
             @Override
             public void onTextChanged(CharSequence s, int start, int before, int count) {
                 filterSidebar();
             }
-
-            @Override
-            public void afterTextChanged(Editable s) {
-            }
         });
 
-        etSearch.addTextChangedListener(new TextWatcher() {
-            @Override
-            public void beforeTextChanged(CharSequence s, int start, int count, int after) {
-            }
-
+        etSearch.addTextChangedListener(new SimpleWatcher() {
             @Override
             public void onTextChanged(CharSequence s, int start, int before, int count) {
                 handler.removeCallbacks(filterRunnable);
                 handler.postDelayed(filterRunnable, SEARCH_DEBOUNCE_MS);
-            }
-
-            @Override
-            public void afterTextChanged(Editable s) {
             }
         });
         etSearch.setOnEditorActionListener((v, actionId, event) -> {
             InputMethodManager imm = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
             if (imm != null) imm.hideSoftInputFromWindow(etSearch.getWindowToken(), 0);
             handler.removeCallbacks(filterRunnable);
-            applyFilters();
+            rebuild(true);
             return true;
         });
 
@@ -201,18 +228,25 @@ public class BrowseActivity extends BaseActivity
             finish();
             return;
         }
-        hideAdult = ParentalLock.enabled(this);
-        refreshAdult();
         repo.loadInitial(); // süreç yeniden başlatıldıysa veriyi geri yükler
-        buildCategories();
-        applyFilters();
+        // İlk hesaplamayı onStart yapar (burada ayrıca yapmak işi ikiye katlıyordu)
+    }
+
+    private boolean hasSidebar() {
+        return mode == Mode.LIVE || mode == Mode.VOD || mode == Mode.SERIES;
     }
 
     @Override
     protected void onStart() {
         super.onStart();
         repo.addListener(repoListener);
-        onRepoChanged();
+        progress.setVisibility(repo.isLoading() ? View.VISIBLE : View.GONE);
+        boolean changed = shownData != repo.getData()
+                || shownFav != repo.getFavorites()
+                || shownFavVersion != repo.getFavorites().version()
+                || shownAdult != ParentalLock.enabled(this)
+                || mode == Mode.HISTORY; // geçmiş oynatıcıdan dönünce değişmiş olabilir
+        if (changed) rebuild(false); // kaldığın yerde kal; yalnızca kategori/arama değişince başa dön
     }
 
     @Override
@@ -231,15 +265,12 @@ public class BrowseActivity extends BaseActivity
     protected void onDestroy() {
         super.onDestroy();
         handler.removeCallbacksAndMessages(null);
-        filterToken++;
         filterExec.shutdownNow();
     }
 
     private void onRepoChanged() {
         progress.setVisibility(repo.isLoading() ? View.VISIBLE : View.GONE);
-        refreshAdult();
-        buildCategories();
-        applyFilters(false);
+        rebuild(false);
     }
 
     private String titleForMode() {
@@ -252,6 +283,8 @@ public class BrowseActivity extends BaseActivity
                 return "FAVORİLER";
             case ALL:
                 return "ARAMA";
+            case HISTORY:
+                return "SON İZLENENLER";
             default:
                 return "CANLI TV";
         }
@@ -260,8 +293,7 @@ public class BrowseActivity extends BaseActivity
     private int computeSpan() {
         DisplayMetrics dm = getResources().getDisplayMetrics();
         float widthDp = dm.widthPixels / dm.density;
-        boolean hasSidebar = mode != Mode.FAV && mode != Mode.ALL;
-        float sidebarDp = hasSidebar ? getResources().getDimension(R.dimen.sidebar_width) / dm.density : 0f;
+        float sidebarDp = hasSidebar() ? getResources().getDimension(R.dimen.sidebar_width) / dm.density : 0f;
         float available = widthDp - sidebarDp - 16f;
         float cell = style == MediaAdapter.STYLE_CHANNEL ? 128f : 112f;
         int span = (int) (available / cell);
@@ -270,75 +302,185 @@ public class BrowseActivity extends BaseActivity
         return span;
     }
 
-    // ------------------------------------------------------------ veri kümeleri
+    // ------------------------------------------------------------ yeniden hesaplama (arka plan)
 
-    private List<StreamItem> poolForMode() {
+    private void refreshAdult() {
+        hideAdult = ParentalLock.enabled(this);
+        if (!hideAdult) {
+            adultLive = new HashSet<>();
+            adultVod = new HashSet<>();
+            adultSeries = new HashSet<>();
+            return;
+        }
         ContentBundle d = repo.getData();
-        switch (mode) {
-            case VOD:
-                return d.vodItems;
-            case SERIES:
-                return d.seriesItems;
-            default:
-                return d.liveItems;
+        adultLive = ParentalLock.adultIds(d.liveCategories);
+        adultVod = ParentalLock.adultIds(d.vodCategories);
+        adultSeries = ParentalLock.adultIds(d.seriesCategories);
+    }
+
+    /** @param resetScroll yalnızca kategori/arama/sıralama değişince başa dön; veri güncellenince kaldığın yerde kal. */
+    private void rebuild(final boolean resetScroll) {
+        refreshAdult();
+        shownData = repo.getData();
+        shownFav = repo.getFavorites();
+        shownFavVersion = shownFav.version();
+        shownAdult = hideAdult;
+
+        final int gen = ++filterGen;
+        final Snapshot snap = new Snapshot(getApplicationContext(), mode, shownData, shownFav,
+                StreamItem.normalize(etSearch.getText().toString().trim()), selectedCat, sortMode,
+                adultLive, adultVod, adultSeries, repo.getAccount().cacheKey());
+        try {
+            filterExec.execute(() -> {
+                final Result r = compute(snap);
+                handler.post(() -> {
+                    if (gen != filterGen || isFinishing() || isDestroyed()) return; // daha yeni istek var
+                    apply(r, snap, resetScroll);
+                });
+            });
+        } catch (RuntimeException ignored) {
+            // etkinlik kapanırken yürütücü kapatılmış olabilir
         }
     }
 
-    private List<CategoryOption> categoriesForMode() {
-        ContentBundle d = repo.getData();
-        switch (mode) {
-            case VOD:
-                return d.vodCategories;
-            case SERIES:
-                return d.seriesCategories;
-            default:
-                return d.liveCategories;
-        }
-    }
+    private static Result compute(Snapshot s) {
+        Result r = new Result();
+        r.selectedCat = s.selectedCat;
+        String q = s.query;
+        ContentBundle d = s.data;
 
-    private void buildCategories() {
-        if (mode == Mode.FAV || mode == Mode.ALL) return;
-        List<StreamItem> pool = poolForMode();
-        Favorites favs = repo.getFavorites();
-
-        ContentBundle cur = repo.getData();
-        Set<String> skip = skipFor(mode);
-        if (cur != countsFor || countsHide != hideAdult) { // sayımlar yalnızca veri değişince yeniden hesaplanır
-            countsCache.clear();
-            for (StreamItem it : pool) {
-                if (skip.contains(it.categoryId)) continue;
-                Integer c = countsCache.get(it.categoryId);
-                countsCache.put(it.categoryId, c == null ? 1 : c + 1);
+        if (s.mode == Mode.HISTORY) {
+            for (StreamItem it : HistoryStore.list(s.app, s.scope)) {
+                if (it.matches(q)) r.items.add(it);
             }
-            countsFor = cur;
-            countsHide = hideAdult;
+            return r;
         }
-        Map<String, Integer> counts = countsCache;
-        int favCount = 0;
-        if (favs.size() > 0) {
-            for (StreamItem it : pool) {
-                if (!skip.contains(it.categoryId) && favs.contains(it)) favCount++;
+        if (s.mode == Mode.ALL) {
+            if (!q.isEmpty()) {
+                collect(d.liveItems, q, s.favs, false, "", s.adultLive, r.items);
+                collect(d.vodItems, q, s.favs, false, "", s.adultVod, r.items);
+                collect(d.seriesItems, q, s.favs, false, "", s.adultSeries, r.items);
             }
+            sort(r.items, s.sortMode);
+            return r;
+        }
+        if (s.mode == Mode.FAV) {
+            collect(d.liveItems, q, s.favs, true, "", s.adultLive, r.items);
+            collect(d.vodItems, q, s.favs, true, "", s.adultVod, r.items);
+            collect(d.seriesItems, q, s.favs, true, "", s.adultSeries, r.items);
+            sort(r.items, s.sortMode);
+            return r;
         }
 
-        List<CategoryAdapter.Entry> list = new ArrayList<>();
+        List<StreamItem> pool;
+        List<CategoryOption> cats;
+        Set<String> skip;
+        if (s.mode == Mode.VOD) {
+            pool = d.vodItems;
+            cats = d.vodCategories;
+            skip = s.adultVod;
+        } else if (s.mode == Mode.SERIES) {
+            pool = d.seriesItems;
+            cats = d.seriesCategories;
+            skip = s.adultSeries;
+        } else {
+            pool = d.liveItems;
+            cats = d.liveCategories;
+            skip = s.adultLive;
+        }
+
+        // Kategori sayıları (gizlenen yetişkin kategoriler sayıya da katılmaz)
+        Map<String, Integer> counts = new HashMap<>();
+        boolean hasSkip = !skip.isEmpty();
+        boolean anyFav = s.favs.size() > 0;
         int total = 0;
-        for (Integer n : counts.values()) total += n;
-        list.add(new CategoryAdapter.Entry(CAT_ALL, "TÜMÜ", total));
-        list.add(new CategoryAdapter.Entry(CAT_FAV, "★ FAVORİLER", favCount));
-        boolean selectedExists = CAT_ALL.equals(selectedCat) || CAT_FAV.equals(selectedCat);
-        for (CategoryOption c : categoriesForMode()) {
-            if (skip.contains(c.id)) continue;
+        int favCount = 0;
+        for (StreamItem it : pool) {
+            if (hasSkip && skip.contains(it.categoryId)) continue;
+            total++;
+            Integer c = counts.get(it.categoryId);
+            counts.put(it.categoryId, c == null ? 1 : c + 1);
+            if (anyFav && s.favs.contains(it)) favCount++;
+        }
+        List<CategoryAdapter.Entry> entries = new ArrayList<>();
+        entries.add(new CategoryAdapter.Entry(CAT_ALL, "TÜMÜ", total));
+        entries.add(new CategoryAdapter.Entry(CAT_FAV, "★ FAVORİLER", favCount));
+        boolean exists = CAT_ALL.equals(s.selectedCat) || CAT_FAV.equals(s.selectedCat);
+        for (CategoryOption c : cats) {
+            if (hasSkip && skip.contains(c.id)) continue;
             Integer n = counts.get(c.id);
             if (n != null && n > 0) {
-                list.add(new CategoryAdapter.Entry(c.id, c.title, n));
-                if (c.id.equals(selectedCat)) selectedExists = true;
+                entries.add(new CategoryAdapter.Entry(c.id, c.title, n));
+                if (c.id.equals(s.selectedCat)) exists = true;
             }
         }
-        if (!selectedExists) selectedCat = CAT_ALL;
-        allEntries.clear();
-        allEntries.addAll(list);
-        filterSidebar();
+        r.entries = entries;
+        if (!exists) r.selectedCat = CAT_ALL;
+
+        boolean onlyFav = CAT_FAV.equals(r.selectedCat);
+        String cat = (CAT_ALL.equals(r.selectedCat) || onlyFav) ? "" : r.selectedCat;
+        collect(pool, q, s.favs, onlyFav, cat, skip, r.items);
+        sort(r.items, s.sortMode);
+        return r;
+    }
+
+    private static void collect(List<StreamItem> pool, String q, Favorites favs, boolean onlyFav,
+                                String categoryId, Set<String> skipCats, List<StreamItem> out) {
+        boolean anyCat = categoryId.isEmpty();
+        boolean hasSkip = !skipCats.isEmpty();
+        boolean noQuery = q.isEmpty();
+        if (onlyFav && favs.size() == 0) return;
+        for (StreamItem it : pool) {
+            if (!anyCat && !categoryId.equals(it.categoryId)) continue;
+            if (hasSkip && skipCats.contains(it.categoryId)) continue;
+            if (onlyFav && !favs.contains(it)) continue;
+            if (noQuery || it.matches(q)) out.add(it);
+        }
+    }
+
+    private static void sort(List<StreamItem> out, int sortMode) {
+        if (sortMode == 1 || sortMode == 2) {
+            StreamItem.sortByName(out, sortMode == 2);
+        } else if (sortMode == 3) {
+            Collections.sort(out, new Comparator<StreamItem>() {
+                @Override
+                public int compare(StreamItem a, StreamItem b) {
+                    return Float.compare(b.ratingValue, a.ratingValue);
+                }
+            });
+        }
+    }
+
+    /** Ana iş parçacığı: hazır sonucu ekrana uygular. */
+    private void apply(Result r, Snapshot snap, boolean resetScroll) {
+        selectedCat = r.selectedCat;
+        if (r.entries != null) {
+            allEntries.clear();
+            allEntries.addAll(r.entries);
+            filterSidebar();
+        }
+        itemsAdapter.setItems(r.items);
+        if (resetScroll) rvItems.scrollToPosition(0);
+        tvCount.setText(r.items.size() + " öğe");
+
+        if (r.items.isEmpty()) {
+            tvEmpty.setVisibility(View.VISIBLE);
+            if (mode == Mode.ALL && snap.query.isEmpty()) {
+                tvEmpty.setText("Kanal, film veya dizi adı yaz.");
+            } else if (repo.isLoading() && repo.getData().total() == 0) {
+                tvEmpty.setText("Liste yükleniyor...");
+            } else if (!repo.getError().isEmpty() && repo.getData().total() == 0) {
+                tvEmpty.setText("Hata: " + repo.getError());
+            } else if (mode == Mode.HISTORY) {
+                tvEmpty.setText("Henüz izlediğin bir şey yok.");
+            } else if (mode == Mode.FAV || CAT_FAV.equals(selectedCat)) {
+                tvEmpty.setText("Henüz favori yok.\nBir öğenin kalbine dokunarak ekle.");
+            } else {
+                tvEmpty.setText("Sonuç bulunamadı.");
+            }
+        } else {
+            tvEmpty.setVisibility(View.GONE);
+        }
     }
 
     private void filterSidebar() {
@@ -354,108 +496,17 @@ public class BrowseActivity extends BaseActivity
         categoryAdapter.setEntries(filtered, selectedCat);
     }
 
-    private void applyFilters() {
-        applyFilters(true);
-    }
-
-    /** @param resetScroll yalnızca kategori/arama değişince başa dön; veri güncellenince kaldığın yerde kal. */
-    private void applyFilters(final boolean resetScroll) {
-        // Süzme ve sıralama arka planda: 100 binlerce satırlık listede arayüz takılmaz
-        final int tok = ++filterToken;
-        final String q = StreamItem.normalize(etSearch.getText().toString().trim());
-        final ContentBundle d = repo.getData();
-        final Favorites favs = repo.getFavorites();
-        final Mode m = mode;
-        final String sel = selectedCat;
-        final int sort = sortMode;
-        final Set<String> aL = adultLive;
-        final Set<String> aV = adultVod;
-        final Set<String> aS = adultSeries;
-        filterExec.execute(() -> {
-            final List<StreamItem> out = new ArrayList<>();
-            if (m == Mode.ALL) {
-                if (!q.isEmpty()) {
-                    collect(d.liveItems, q, favs, false, "", aL, out);
-                    collect(d.vodItems, q, favs, false, "", aV, out);
-                    collect(d.seriesItems, q, favs, false, "", aS, out);
-                }
-            } else if (m == Mode.FAV) {
-                collect(d.liveItems, q, favs, true, "", aL, out);
-                collect(d.vodItems, q, favs, true, "", aV, out);
-                collect(d.seriesItems, q, favs, true, "", aS, out);
-            } else {
-                boolean onlyFav = CAT_FAV.equals(sel);
-                String cat = (CAT_ALL.equals(sel) || onlyFav) ? "" : sel;
-                List<StreamItem> pool = m == Mode.VOD ? d.vodItems : (m == Mode.SERIES ? d.seriesItems : d.liveItems);
-                Set<String> skip = m == Mode.VOD ? aV : (m == Mode.SERIES ? aS : aL);
-                collect(pool, q, favs, onlyFav, cat, skip, out);
-            }
-            sortList(out, sort);
-            runOnUiThread(() -> {
-                if (tok != filterToken || isFinishing() || isDestroyed()) return; // daha yeni bir süzme var
-                showResults(out, q, resetScroll);
-            });
-        });
-    }
-
-    private void showResults(List<StreamItem> out, String q, boolean resetScroll) {
-        itemsAdapter.setItems(out);
-        if (resetScroll) rvItems.scrollToPosition(0);
-        tvCount.setText(out.size() + " öğe");
-
-        if (out.isEmpty()) {
-            tvEmpty.setVisibility(View.VISIBLE);
-            if (mode == Mode.ALL && q.isEmpty()) {
-                tvEmpty.setText("Kanal, film veya dizi adı yaz.");
-            } else if (repo.isLoading()) {
-                tvEmpty.setText("Liste yükleniyor...");
-            } else if (!repo.getError().isEmpty()) {
-                tvEmpty.setText("Hata: " + repo.getError());
-            } else if (mode == Mode.FAV || CAT_FAV.equals(selectedCat)) {
-                tvEmpty.setText("Henüz favori yok.\nBir öğenin kalbine dokunarak ekle.");
-            } else {
-                tvEmpty.setText("Sonuç bulunamadı.");
-            }
-        } else {
-            tvEmpty.setVisibility(View.GONE);
-        }
-    }
-
-    private static void sortList(List<StreamItem> out, int sortMode) {
-        if (sortMode == 1) {
-            Collections.sort(out, (a, b) -> a.name.compareToIgnoreCase(b.name));
-        } else if (sortMode == 2) {
-            Collections.sort(out, (a, b) -> b.name.compareToIgnoreCase(a.name));
-        } else if (sortMode == 3) {
-            Collections.sort(out, (a, b) -> Float.compare(b.ratingNum, a.ratingNum));
-        }
-    }
-
-    private void refreshAdult() {
-        if (!hideAdult) return;
-        ContentBundle d = repo.getData();
-        adultLive = ParentalLock.adultIds(d.liveCategories);
-        adultVod = ParentalLock.adultIds(d.vodCategories);
-        adultSeries = ParentalLock.adultIds(d.seriesCategories);
-    }
-
-    private Set<String> skipFor(Mode m) {
-        if (m == Mode.VOD) return adultVod;
-        if (m == Mode.SERIES) return adultSeries;
-        return adultLive;
-    }
-
-    private static void collect(List<StreamItem> pool, String q, Favorites favs, boolean onlyFav,
-                                String categoryId, Set<String> skipCats, List<StreamItem> out) {
-        boolean anyCat = categoryId.isEmpty();
-        for (StreamItem it : pool) {
-            if (!anyCat && !categoryId.equals(it.categoryId)) continue;
-            if (!skipCats.isEmpty() && skipCats.contains(it.categoryId)) continue;
-            if (onlyFav && !favs.contains(it)) continue;
-            if (q.isEmpty() || it.searchKey.contains(q)) {
-                out.add(it);
-            }
-        }
+    private void confirmClearHistory() {
+        AlertDialog d = new AlertDialog.Builder(this)
+                .setTitle("Geçmişi temizle")
+                .setMessage("Son izlenenler listesi silinecek. Favoriler ve kaldığın yerler etkilenmez.")
+                .setPositiveButton("Temizle", (dialog, which) -> {
+                    HistoryStore.clear(this, repo.getAccount().cacheKey());
+                    rebuild(true);
+                })
+                .setNegativeButton("Vazgeç", null)
+                .create();
+        Ui.show(d);
     }
 
     // ------------------------------------------------------------ olaylar
@@ -464,7 +515,7 @@ public class BrowseActivity extends BaseActivity
     public void onCategorySelected(String id) {
         selectedCat = id;
         categoryAdapter.setSelectedId(id);
-        applyFilters();
+        rebuild(true);
     }
 
     @Override
@@ -512,9 +563,17 @@ public class BrowseActivity extends BaseActivity
         boolean nowFav = repo.getFavorites().toggle(item);
         Toast.makeText(this, nowFav ? "Favorilere eklendi" : "Favorilerden çıkarıldı",
                 Toast.LENGTH_SHORT).show();
-        buildCategories();
-        if (mode == Mode.FAV || CAT_FAV.equals(selectedCat)) {
-            applyFilters(false);
+        rebuild(false); // kategori sayıları ve (favori görünümünde) liste güncellensin
+    }
+
+    /** Yalnızca onTextChanged'i kullanan sade TextWatcher. */
+    private abstract static class SimpleWatcher implements TextWatcher {
+        @Override
+        public void beforeTextChanged(CharSequence s, int start, int count, int after) {
+        }
+
+        @Override
+        public void afterTextChanged(Editable s) {
         }
     }
 }
