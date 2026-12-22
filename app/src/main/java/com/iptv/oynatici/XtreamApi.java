@@ -439,6 +439,88 @@ public final class XtreamApi {
 
     // ------------------------------------------------------------------ dizi bölümleri
 
+    // ------------------------------------------------------------------ film ayrıntısı
+
+    /** Filmin özet, oyuncu, yıl gibi ayrıntıları (sunucu hangisini sunuyorsa o dolu gelir). */
+    public static final class VodInfo {
+        public String plot = "";
+        public String cast = "";
+        public String director = "";
+        public String genre = "";
+        public String year = "";
+        public String duration = "";
+        public String rating = "";
+        public String poster = "";
+        public String backdrop = "";
+        public String trailer = "";
+        public String ext = "";
+    }
+
+    private static String firstNonEmpty(JSONObject o, String... keys) {
+        for (String k : keys) {
+            String v = cleanStr(o.optString(k, ""));
+            if (!v.isEmpty() && !"[]".equals(v)) return v;
+        }
+        return "";
+    }
+
+    public static VodInfo fetchVodInfo(String host, String user, String pass, String vodId) throws IOException {
+        try {
+            HttpURLConnection c = Http.open(
+                    apiUrl(host, user, pass, "get_vod_info", "vod_id=" + urlEncode(vodId)),
+                    CONNECT_MS, READ_MS);
+            String body = Http.readString(c, 4_000_000).trim();
+
+            JSONObject root;
+            try {
+                root = new JSONObject(body);
+            } catch (JSONException e) {
+                throw new IOException("Film bilgisi çözümlenemedi.");
+            }
+
+            VodInfo v = new VodInfo();
+            JSONObject info = root.optJSONObject("info"); // bilgi yoksa sunucu [] döndürebilir
+            if (info != null) {
+                v.plot = firstNonEmpty(info, "plot", "description");
+                v.cast = firstNonEmpty(info, "cast", "actors");
+                v.director = firstNonEmpty(info, "director");
+                v.genre = firstNonEmpty(info, "genre");
+                v.rating = firstNonEmpty(info, "rating", "rating_5based");
+                v.poster = firstNonEmpty(info, "movie_image", "cover_big", "cover");
+
+                String rd = firstNonEmpty(info, "releasedate", "release_date", "releaseDate", "year");
+                java.util.regex.Matcher m = java.util.regex.Pattern.compile("(19|20)\\d{2}").matcher(rd);
+                if (m.find()) v.year = m.group();
+
+                long secs = parseLongSafe(cleanStr(info.optString("duration_secs", "")));
+                if (secs > 0) {
+                    long h = secs / 3600L;
+                    long min = (secs % 3600L) / 60L;
+                    v.duration = h > 0 ? (h + " sa " + min + " dk") : (min + " dk");
+                } else {
+                    v.duration = firstNonEmpty(info, "duration");
+                }
+
+                Object bd = info.opt("backdrop_path");
+                if (bd instanceof JSONArray && ((JSONArray) bd).length() > 0) {
+                    v.backdrop = cleanStr(((JSONArray) bd).optString(0, ""));
+                } else if (bd instanceof String) {
+                    v.backdrop = cleanStr((String) bd);
+                }
+
+                String yt = firstNonEmpty(info, "youtube_trailer");
+                if (!yt.isEmpty()) {
+                    v.trailer = yt.startsWith("http") ? yt : "https://www.youtube.com/watch?v=" + yt;
+                }
+            }
+            JSONObject md = root.optJSONObject("movie_data");
+            if (md != null) v.ext = cleanStr(md.optString("container_extension", ""));
+            return v;
+        } catch (IOException e) {
+            throw new IOException(Http.friendly(e, user, pass));
+        }
+    }
+
     public static final class SeriesDetail {
         public String plot = "";
         public final List<StreamItem> episodes = new ArrayList<>();

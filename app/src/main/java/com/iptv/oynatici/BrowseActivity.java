@@ -535,6 +535,20 @@ public class BrowseActivity extends BaseActivity
             return;
         }
 
+        if (item.kind == StreamItem.Kind.VOD && !item.hasDirectUrl() && account.isXtream()) {
+            // Film: önce ayrıntı sayfası (özet, oyuncu, Devam et / Favori / Fragman)
+            Intent d = new Intent(this, DetailActivity.class);
+            d.putExtra(DetailActivity.EXTRA_ID, item.id);
+            d.putExtra(DetailActivity.EXTRA_NAME, item.name);
+            d.putExtra(DetailActivity.EXTRA_ICON, item.icon);
+            d.putExtra(DetailActivity.EXTRA_EXT, item.ext);
+            d.putExtra(DetailActivity.EXTRA_RATING, item.rating);
+            d.putExtra(DetailActivity.EXTRA_CAT_ID, item.categoryId);
+            d.putExtra(DetailActivity.EXTRA_CAT_NAME, item.categoryName);
+            startActivity(d);
+            return;
+        }
+
         String url = item.resolvePlayUrl(account.host, account.user, account.pass);
         if (url.isEmpty()) {
             Toast.makeText(this, "Oynatma adresi oluşturulamadı. Kaynak bilgilerini kontrol et.",

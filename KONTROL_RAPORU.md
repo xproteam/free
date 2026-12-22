@@ -142,3 +142,22 @@
 - XML geçerli; tüm `R.*`/`@style`/`@color`/manifest referansları tutarlı; Java↔XML görünüm türleri uyumlu; veri katmanı derleniyor; 28 birim testi geçti.
 - Splash ve kilit davranışı gerçek cihazda denenmedi (bu ortamda emülatör yok) — ilk kurulumda kontrol edilmeli.
 
+---
+# v6.7 – film detay sayfası ve yedekleme
+
+## Film detay sayfası (Xtream)
+- Filme dokununca doğrudan oynatmak yerine ayrıntı sayfası açılır: afiş, arka plan görseli, özet, oyuncular, yönetmen, yıl, süre, tür, puan.
+- Düğmeler: **Oynat / Devam et (kaldığın süreyle) / Tekrar izle**, **Baştan**, **Favori**, **Fragman** (YouTube; yalnızca sunucu fragman bilgisi veriyorsa).
+- Bilgi `get_vod_info` ile alınır, 10 dk bellekte tutulur; sunucu bilgi vermezse film yine oynatılabilir. M3U kaynaklarında film yine doğrudan oynar.
+- Arka plan görseli çentik dahil tüm ekranı kaplar; güvenli alan boşluğu yalnızca içeriğe verilir.
+
+## Yedekleme / geri yükleme (Ayarlar)
+- **Yedek al:** listeler (giriş bilgileri ve yapıştırılan M3U dahil), favoriler, son izlenenler, kaldığın yerler / «izlendi» işaretleri, ayarlar ve yetişkin kilidi tek `.json` dosyasına yazılır (dosya seçici ile istediğin yere).
+- **Geri yükle:** dosya doğrulanır (başka bir uygulamanın dosyası/bozuk dosya reddedilir), onay istenir, ardından mevcut veriler yedektekilerle değiştirilir ve liste yüklenir.
+- Kaynağa özgü anahtarlar geri yükleme sırasında yeniden hesaplanır (yapıştırılan M3U dosyası değişince anahtar değiştiği için favoriler kaybolmaz).
+- **Güvenlik notu:** yedek dosyası kullanıcı adı/şifre içerir ve şifrelenmez; kullanıcıya uyarı gösterilir.
+
+## Doğrulama
+- XML/referanslar/manifest tutarlı; veri katmanı (BackupManager dahil) derleniyor; 28 birim testi geçti.
+- `BackupManager` ve `DetailActivity` gerçek cihazda/gerçek sunucuyla denenmedi (bu ortamda yok); `org.json` davranışı yalnızca kod incelemesiyle doğrulandı. İlk denemede: bir yedek al → uygulama verisini temizle → geri yükle.
+

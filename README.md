@@ -1,4 +1,4 @@
-# Kaplan Player v6.6
+# Kaplan Player v6.7
 
 Android (Java, Media3/ExoPlayer) IPTV oynatıcı. Xtream Codes API ve M3U/M3U8 destekler.
 
@@ -14,6 +14,8 @@ Android (Java, Media3/ExoPlayer) IPTV oynatıcı. Xtream Codes API ve M3U/M3U8 d
 - **Diziler:** sezon/bölüm, «izlendi» ve «kaldığın yer» işaretleri, otomatik sonraki bölüm
 - **Oynatıcı:** EPG (Şimdi/Sonra + program rehberi), kanal/bölüm paneli, ses/altyazı/kalite, hız, uyku zamanlayıcı, ekran kilidi, hareketler (çift dokunuş, parlaklık, ses), **küçük pencere (PiP)**, kumanda/TV desteği, otomatik yeniden bağlanma
 - **Ayarlar:** yetişkin içerik kilidi (PIN), açılışta otomatik oynat, kalite sınırı, canlı yayın biçimi (TS/HLS), oynatma tamponu
+- **Film detay sayfası:** afiş, özet, oyuncu/yönetmen, yıl, süre, puan; Oynat / Devam et / Baştan / Favori / Fragman (Xtream)
+- **Yedekleme:** Ayarlar'dan listeler, favoriler, son izlenenler, kaldığın yerler ve ayarlar tek dosyaya; telefon değişince geri yüklenir
 - Favoriler, devam et, kaydedilen listeyle anında açılış (önbellek)
 
 ## Derleme

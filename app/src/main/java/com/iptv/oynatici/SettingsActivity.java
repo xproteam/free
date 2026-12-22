@@ -1,15 +1,36 @@
 package com.iptv.oynatici;
 
+import android.net.Uri;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.text.InputType;
 import android.widget.EditText;
 import android.widget.Toast;
 
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.widget.SwitchCompat;
 
 /** Uygulama içi ayarlar sayfası (gri sistem diyaloğu yerine). */
 public class SettingsActivity extends BaseActivity {
+
+    private static final int MAX_BACKUP_BYTES = 60_000_000;
+    private final java.util.concurrent.ExecutorService io = java.util.concurrent.Executors.newSingleThreadExecutor();
+    private final Handler mainHandler = new Handler(Looper.getMainLooper());
+
+    private final ActivityResultLauncher<String> createBackup = registerForActivityResult(
+            new ActivityResultContracts.CreateDocument("application/json"),
+            uri -> {
+                if (uri != null) writeBackup(uri);
+            });
+
+    private final ActivityResultLauncher<String[]> openBackup = registerForActivityResult(
+            new ActivityResultContracts.OpenDocument(),
+            uri -> {
+                if (uri != null) readBackupAndConfirm(uri);
+            });
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -64,6 +85,13 @@ public class SettingsActivity extends BaseActivity {
         final String[] buffers = {"Hızlı", "Dengeli", "Kararlı"};
         tvFormat.setText(formats[Math.max(0, Math.min(1, Settings.liveFormat(this)))]);
         tvBuffer.setText(buffers[Math.max(0, Math.min(2, Settings.bufferProfile(this)))]);
+        findViewById(R.id.rowBackup).setOnClickListener(v -> {
+            String stamp = new java.text.SimpleDateFormat("yyyyMMdd-HHmm", java.util.Locale.ROOT)
+                    .format(new java.util.Date());
+            createBackup.launch("kaplan-yedek-" + stamp + ".json");
+        });
+        findViewById(R.id.rowRestore).setOnClickListener(v ->
+                openBackup.launch(new String[]{"application/json", "text/plain", "application/octet-stream"}));
         findViewById(R.id.rowFormat).setOnClickListener(v -> {
             int next = (Settings.liveFormat(this) + 1) % formats.length;
             Settings.setLiveFormat(this, next);
@@ -95,6 +123,102 @@ public class SettingsActivity extends BaseActivity {
 
     private interface PinCallback {
         void onPin(String pin);
+    }
+
+    // ------------------------------------------------------------ yedekleme
+
+    private void writeBackup(final Uri uri) {
+        io.execute(() -> {
+            String error = null;
+            try {
+                byte[] data = BackupManager.export(getApplicationContext()).getBytes("UTF-8");
+                try (java.io.OutputStream out = getContentResolver().openOutputStream(uri, "wt")) {
+                    if (out == null) throw new java.io.IOException("Dosya açılamadı.");
+                    out.write(data);
+                }
+            } catch (Throwable t) {
+                error = t.getMessage() == null ? t.getClass().getSimpleName() : t.getMessage();
+            }
+            final String err = error;
+            mainHandler.post(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                Toast.makeText(this, err == null
+                        ? "Yedek kaydedildi. Dosya giriş bilgilerini içerir; güvenli sakla."
+                        : "Yedek alınamadı: " + err, Toast.LENGTH_LONG).show();
+            });
+        });
+    }
+
+    private void readBackupAndConfirm(final Uri uri) {
+        io.execute(() -> {
+            org.json.JSONObject parsed = null;
+            String error = null;
+            try (java.io.InputStream in = getContentResolver().openInputStream(uri)) {
+                if (in == null) throw new java.io.IOException("Dosya açılamadı.");
+                java.io.ByteArrayOutputStream buf = new java.io.ByteArrayOutputStream();
+                byte[] chunk = new byte[16 * 1024];
+                int n;
+                while ((n = in.read(chunk)) != -1) {
+                    buf.write(chunk, 0, n);
+                    if (buf.size() > MAX_BACKUP_BYTES) throw new java.io.IOException("Dosya çok büyük.");
+                }
+                parsed = BackupManager.parse(buf.toString("UTF-8"));
+            } catch (Throwable t) {
+                error = t.getMessage() == null ? t.getClass().getSimpleName() : t.getMessage();
+            }
+            final org.json.JSONObject root = parsed;
+            final String err = error;
+            mainHandler.post(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                if (root == null) {
+                    Toast.makeText(this, "Geri yüklenemedi: " + err, Toast.LENGTH_LONG).show();
+                    return;
+                }
+                int count = root.optJSONArray("profiles").length();
+                AlertDialog d = new AlertDialog.Builder(this)
+                        .setTitle("Yedekten geri yükle")
+                        .setMessage("Yedekte " + count + " liste var. Mevcut listeler, favoriler, son izlenenler "
+                                + "ve ayarlar yedektekilerle DEĞİŞTİRİLECEK. Devam edilsin mi?")
+                        .setPositiveButton("Geri yükle", (dialog, which) -> applyRestore(root))
+                        .setNegativeButton("Vazgeç", null)
+                        .create();
+                Ui.show(d);
+            });
+        });
+    }
+
+    private void applyRestore(final org.json.JSONObject root) {
+        io.execute(() -> {
+            BackupManager.Summary sum = null;
+            String error = null;
+            try {
+                sum = BackupManager.restore(getApplicationContext(), root);
+            } catch (Throwable t) {
+                error = t.getMessage() == null ? t.getClass().getSimpleName() : t.getMessage();
+            }
+            final BackupManager.Summary fs = sum;
+            final String err = error;
+            mainHandler.post(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                if (fs == null) {
+                    Toast.makeText(this, "Geri yüklenemedi: " + err, Toast.LENGTH_LONG).show();
+                    return;
+                }
+                Repository repo = Repository.get(this);
+                repo.reloadAccount();   // yeni profil, favori ve geçmiş verisini yükle
+                repo.loadInitial();     // önbellek yoksa listeyi ağdan indirir
+                Toast.makeText(this, fs.profiles + " liste ve " + fs.favorites
+                        + " favori geri yüklendi. Liste yükleniyor...", Toast.LENGTH_LONG).show();
+                finish();
+            });
+        });
+    }
+
+    @Override
+    protected void onDestroy() {
+        super.onDestroy();
+        mainHandler.removeCallbacksAndMessages(null);
+        io.shutdown();
     }
 
     private void askPin(String title, final PinCallback cb) {

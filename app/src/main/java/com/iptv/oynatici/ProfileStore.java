@@ -119,6 +119,11 @@ public final class ProfileStore {
         save(c, list, p.id);
     }
 
+    /** Yedekten geri yükleme: tüm profil listesini ve aktif profili olduğu gibi yazar. */
+    public static synchronized void restoreAll(Context c, List<Profile> list, String activeId) {
+        save(c, list, activeId == null ? "" : activeId);
+    }
+
     /** Profili, ham M3U dosyasını ve önbelleğini siler. Aktif silinirse ilk kalan aktif olur. */
     public static synchronized void remove(Context c, String id) {
         List<Profile> list = all(c);
