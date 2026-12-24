@@ -350,6 +350,8 @@ public class PlayerActivity extends AppCompatActivity {
                     showUnlockButton();
                 } else if (panelMode != PANEL_NONE) {
                     closePanel();
+                } else if (controlsVisible && Ui.isTv(PlayerActivity.this)) {
+                    hideControls(); // TV: Geri önce denetimleri gizler, ikinci basış listeye döner
                 } else {
                     setEnabled(false);
                     getOnBackPressedDispatcher().onBackPressed();
@@ -505,7 +507,9 @@ public class PlayerActivity extends AppCompatActivity {
 
         // Tampon profili (Ayarlar → Oynatma tamponu). Boyut sınırı sayesinde 4K'da bellek taşmaz.
         boolean live = current.kind == StreamItem.Kind.LIVE;
-        int profile = Math.max(0, Math.min(2, Settings.bufferProfile(this)));
+        int profile = Math.max(0, Math.min(3, Settings.bufferProfile(this)));
+        boolean lowRam = Ui.isLowRam(this);
+        if (profile == 3) profile = lowRam ? 0 : 1; // Otomatik: az belleği olan cihazda küçük tampon
         DefaultLoadControl.Builder lc = new DefaultLoadControl.Builder()
                 .setPrioritizeTimeOverSizeThresholds(false); // bellek sınırı süreyi aşmasın (4K'da çökmeyi önler)
         if (live) {
@@ -516,7 +520,7 @@ public class PlayerActivity extends AppCompatActivity {
             int[][] p = {{15_000, 50_000, 1_500, 3_500}, {30_000, 90_000, 2_500, 5_000}, {50_000, 150_000, 4_000, 8_000}};
             int[] mb = {100, 150, 180};
             lc.setBufferDurationsMs(p[profile][0], p[profile][1], p[profile][2], p[profile][3])
-                    .setTargetBufferBytes(mb[profile] * 1024 * 1024)
+                    .setTargetBufferBytes((lowRam ? Math.min(64, mb[profile]) : mb[profile]) * 1024 * 1024)
                     .setBackBuffer(15_000, true);
         }
         DefaultLoadControl loadControl = lc.build();

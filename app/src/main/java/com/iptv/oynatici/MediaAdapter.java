@@ -44,6 +44,7 @@ public class MediaAdapter extends RecyclerView.Adapter<MediaAdapter.MediaViewHol
     private final Listener listener;
     private final int style;
     private Favorites favorites; // null ise kalp gizlenir
+    private boolean tvMode = false;
 
     public MediaAdapter(Favorites favorites, Listener listener) {
         this(favorites, listener, STYLE_ROW);
@@ -75,6 +76,7 @@ public class MediaAdapter extends RecyclerView.Adapter<MediaAdapter.MediaViewHol
     public MediaViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
         int layout = style == STYLE_POSTER ? R.layout.item_poster
                 : (style == STYLE_CHANNEL ? R.layout.item_channel : R.layout.item_media);
+        tvMode = Ui.isTv(parent.getContext());
         View v = LayoutInflater.from(parent.getContext()).inflate(layout, parent, false);
         return new MediaViewHolder(v);
     }
@@ -105,6 +107,19 @@ public class MediaAdapter extends RecyclerView.Adapter<MediaAdapter.MediaViewHol
 
         holder.itemView.setOnClickListener(v -> {
             if (listener != null) listener.onItemClick(item);
+        });
+
+        // Basılı tut (kumandada OK'a uzun bas) = favori ekle/çıkar. TV'de kalp simgesi odak almaz;
+        // böylece D-pad ile liste gezerken fazladan duraklama olmaz.
+        holder.tvFav.setFocusable(!tvMode);
+        holder.itemView.setOnLongClickListener(v -> {
+            if (favorites == null || listener == null) return false;
+            listener.onFavoriteToggle(item);
+            int pos = holder.getBindingAdapterPosition();
+            if (pos != RecyclerView.NO_POSITION && pos < items.size() && items.get(pos) == item) {
+                notifyItemChanged(pos);
+            }
+            return true;
         });
 
         holder.tvFav.setOnClickListener(v -> {

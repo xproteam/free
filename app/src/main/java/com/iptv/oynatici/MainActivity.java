@@ -81,6 +81,10 @@ public class MainActivity extends BaseActivity {
             }
         });
 
+        if (Ui.isTv(this)) {
+            findViewById(R.id.tileLive).requestFocus(); // kumandada ilk odak: Canlı TV kutusu
+        }
+
         if (repo.getAccount().hasSource()) {
             repo.loadInitial();
         } else if (savedInstanceState == null) {

@@ -55,12 +55,32 @@ public final class Settings {
         sp(c).edit().putInt("live_format", v).apply();
     }
 
-    /** 0 = Hızlı başlangıç, 1 = Dengeli (varsayılan), 2 = Kararlı (büyük tampon; yavaş/dalgalı bağlantı ve 4K için). */
+    /** 0 = Hızlı, 1 = Dengeli, 3 = Otomatik (varsayılan; cihazın belleğine göre seçer), 2 = Kararlı (büyük tampon; yavaş/dalgalı bağlantı ve 4K için). */
     public static int bufferProfile(Context c) {
-        return sp(c).getInt("buffer_profile", 1);
+        return sp(c).getInt("buffer_profile", 3);
     }
 
     public static void setBufferProfile(Context c, int v) {
         sp(c).edit().putInt("buffer_profile", v).apply();
+    }
+
+    // ---- Canlı TV önizleme (köşedeki küçük oynatıcı)
+
+    /** Canlı TV listesinde köşede küçük bir oynatıcı göster (varsayılan açık). */
+    public static boolean livePreview(Context c) {
+        return sp(c).getBoolean("live_preview", true);
+    }
+
+    public static void setLivePreview(Context c, boolean v) {
+        sp(c).edit().putBoolean("live_preview", v).apply();
+    }
+
+    /** Mobil veride (ölçülü bağlantı) de önizleme oynat (varsayılan kapalı: veri tasarrufu). */
+    public static boolean previewOnMobileData(Context c) {
+        return sp(c).getBoolean("preview_mobile", false);
+    }
+
+    public static void setPreviewOnMobileData(Context c, boolean v) {
+        sp(c).edit().putBoolean("preview_mobile", v).apply();
     }
 }

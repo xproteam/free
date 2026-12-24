@@ -71,7 +71,10 @@ public class DetailActivity extends BaseActivity {
         View root = ((android.view.ViewGroup) findViewById(android.R.id.content)).getChildAt(0);
         androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(root, null);
         root.setPadding(0, 0, 0, 0);
-        Ui.applySafeInsets(findViewById(R.id.detailContent));
+        boolean tvMode = Ui.isTv(this);
+        float dens = getResources().getDisplayMetrics().density;
+        Ui.applySafeInsets(findViewById(R.id.detailContent), true, true, true, true,
+                tvMode ? (int) (24 * dens) : 0, tvMode ? (int) (12 * dens) : 0);
 
         repo = Repository.get(this);
         account = repo.getAccount();

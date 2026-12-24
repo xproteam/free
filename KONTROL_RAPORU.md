@@ -161,3 +161,28 @@
 - XML/referanslar/manifest tutarlı; veri katmanı (BackupManager dahil) derleniyor; 28 birim testi geçti.
 - `BackupManager` ve `DetailActivity` gerçek cihazda/gerçek sunucuyla denenmedi (bu ortamda yok); `org.json` davranışı yalnızca kod incelemesiyle doğrulandı. İlk denemede: bir yedek al → uygulama verisini temizle → geri yükle.
 
+---
+# v6.8 – Android TV / Google TV, köşe önizleme, performans
+
+## Canlı TV bölünmüş görünüm (önizleme)
+- Canlı TV artık üç bölmeli: **kategoriler | kanal listesi | köşede küçük oynatıcı** (16:9, kanal adı, kategori, «Şimdi/Sonra» program bilgisi, Tam ekran ve Favori düğmeleri).
+- Bir kanala dokun/OK → köşede önizlenir; aynı kanala tekrar dokun/OK (veya önizlemeye dokun / «Tam ekran») → tam ekran.
+- **Tam ekrandan Geri** → bu görünüme döner ve en son izlenen kanal köşede oynamaya devam eder (eskiden doğrudan kanal listesine düşüyordu).
+- Önizleme hafiftir: en çok 720p, küçük tampon, tam ekrana geçmeden önce serbest bırakılır (zayıf TV kutularında iki donanım çözücü birden açık kalmaz).
+- Ayarlar: «Canlı TV önizleme» (açık/kapalı). **Mobil veride** otomatik önizleme varsayılan kapalı (veri tasarrufu): doğrudan tam ekran açılır.
+
+## Android TV / Google TV
+- Uygulama afişi (`tv_banner`), `ACCESS_NETWORK_STATE`; kumanda odak çerçevesi (liste/ızgara/kategori öğeleri); TV'de ekran kenarlarına taşmayı önleyen ek boşluk; ilk odak Canlı TV kutusunda / listenin ilk öğesinde.
+- Geri tuşu: içerikte → kategori paneline; panelde → çıkış; oynatıcıda denetimler açıksa önce gizlenir.
+- Kalp simgesi TV'de odak almaz (D-pad'de fazladan duraklama yok); **uzun OK / basılı tut = favori**.
+
+## Performans
+- Liste hızlı kaydırılırken (fling) görsel indirme duraklatılır, durunca sürer; öğe animasyonları kapatıldı; geri dönüştürme havuzu büyütüldü.
+- **Oynatma tamponu «Otomatik»** (yeni varsayılan): az belleği olan cihazlarda (`isLowRamDevice`/bellek sınıfı ≤ 96 MB) küçük tampon ve 64 MB sınır; diğerlerinde dengeli.
+- Ortak OkHttp istemcisi (önizleme ve ana oynatıcı bağlantı havuzunu paylaşabilir).
+
+## Doğrulama
+- XML/referanslar/manifest tutarlı; veri katmanı derleniyor; 28 birim testi geçti. Derleyici çıktısında yalnızca androidx/Activity kaynaklı (ortamda bulunmayan) semboller kaldı; bu turda gerçek bir hata bulundu ve düzeltildi (`Ui` içinde eksik `Context` içe aktarımı).
+- **Cihazda denenmedi:** önizleme oynatıcı, TV odak davranışı ve geri tuşu akışı gerçek TV/telefonda kontrol edilmeli.
+- Telefonda **dikey (portre) kullanım bu sürümde yok**: uygulama yatay tasarlandı.
+

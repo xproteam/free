@@ -82,9 +82,23 @@ public class SettingsActivity extends BaseActivity {
         final android.widget.TextView tvFormat = findViewById(R.id.tvFormatVal);
         final android.widget.TextView tvBuffer = findViewById(R.id.tvBufferVal);
         final String[] formats = {"TS", "HLS"};
-        final String[] buffers = {"Hızlı", "Dengeli", "Kararlı"};
+        final String[] buffers = {"Hızlı", "Dengeli", "Kararlı", "Otomatik"};
         tvFormat.setText(formats[Math.max(0, Math.min(1, Settings.liveFormat(this)))]);
-        tvBuffer.setText(buffers[Math.max(0, Math.min(2, Settings.bufferProfile(this)))]);
+        tvBuffer.setText(buffers[Math.max(0, Math.min(3, Settings.bufferProfile(this)))]);
+        final android.widget.TextView tvPrev = findViewById(R.id.tvPreviewVal);
+        final android.widget.TextView tvPrevMobile = findViewById(R.id.tvPreviewMobileVal);
+        tvPrev.setText(Settings.livePreview(this) ? "Açık" : "Kapalı");
+        tvPrevMobile.setText(Settings.previewOnMobileData(this) ? "Açık" : "Kapalı");
+        findViewById(R.id.rowPreview).setOnClickListener(v -> {
+            boolean now = !Settings.livePreview(this);
+            Settings.setLivePreview(this, now);
+            tvPrev.setText(now ? "Açık" : "Kapalı");
+        });
+        findViewById(R.id.rowPreviewMobile).setOnClickListener(v -> {
+            boolean now = !Settings.previewOnMobileData(this);
+            Settings.setPreviewOnMobileData(this, now);
+            tvPrevMobile.setText(now ? "Açık" : "Kapalı");
+        });
         findViewById(R.id.rowBackup).setOnClickListener(v -> {
             String stamp = new java.text.SimpleDateFormat("yyyyMMdd-HHmm", java.util.Locale.ROOT)
                     .format(new java.util.Date());

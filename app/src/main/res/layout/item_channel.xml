@@ -6,7 +6,7 @@
     android:layout_margin="3dp"
     android:clickable="true"
     android:focusable="true"
-    android:foreground="?attr/selectableItemBackground"
+    android:foreground="@drawable/fg_focusable"
     app:cardBackgroundColor="#1B1726"
     app:cardCornerRadius="12dp"
     app:cardElevation="0dp">

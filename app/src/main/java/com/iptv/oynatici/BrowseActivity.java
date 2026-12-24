@@ -16,10 +16,15 @@ import android.widget.ProgressBar;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import androidx.activity.OnBackPressedCallback;
 import androidx.appcompat.app.AlertDialog;
+import androidx.media3.common.util.UnstableApi;
+import androidx.media3.ui.PlayerView;
 import androidx.recyclerview.widget.GridLayoutManager;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
+
+import com.bumptech.glide.Glide;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -37,6 +42,7 @@ import java.util.concurrent.Executors;
  * Solda kategori paneli, sağda liste veya afiş ızgarası.
  * Süzme, sayma ve sıralama arka plan iş parçacığında yapılır (yüz binlerce öğede bile arayüz takılmaz).
  */
+@UnstableApi
 public class BrowseActivity extends BaseActivity
         implements MediaAdapter.Listener, CategoryAdapter.Listener {
 
@@ -81,6 +87,20 @@ public class BrowseActivity extends BaseActivity
     private TextView btnSort;
 
     private String selectedCat = CAT_ALL;
+
+    // ---- Canlı TV bölünmüş görünüm: köşede küçük oynatıcı
+    private boolean previewEnabled = false;
+    private PreviewPlayer preview;
+    private StreamItem previewItem;
+    private View previewPane;
+    private TextView tvPreviewTitle;
+    private TextView tvPreviewCat;
+    private TextView tvPreviewEpg;
+    private TextView tvPreviewHint;
+    private TextView btnPreviewFav;
+    private View pbPreview;
+    private int epgToken = 0;
+    private boolean tvFocusPending = true;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final ExecutorService filterExec = Executors.newSingleThreadExecutor();
     private int filterGen = 0;
@@ -148,6 +168,9 @@ public class BrowseActivity extends BaseActivity
         if (mode == Mode.VOD || mode == Mode.SERIES) style = MediaAdapter.STYLE_POSTER;
         else if (mode == Mode.LIVE) style = MediaAdapter.STYLE_CHANNEL;
         else style = MediaAdapter.STYLE_ROW;
+        // Canlı TV: köşede önizleme açıksa kanallar liste olarak gösterilir (ızgara yerine)
+        previewEnabled = mode == Mode.LIVE && Settings.livePreview(this);
+        if (previewEnabled) style = MediaAdapter.STYLE_ROW;
 
         if (savedInstanceState != null) {
             String s = savedInstanceState.getString(STATE_CAT);
@@ -189,6 +212,21 @@ public class BrowseActivity extends BaseActivity
             rvItems.setLayoutManager(new GridLayoutManager(this, computeSpan()));
         }
         rvItems.setAdapter(itemsAdapter);
+        rvItems.setItemAnimator(null); // değişimlerde animasyon maliyeti yok (zayıf cihazlarda akıcılık)
+        rvItems.getRecycledViewPool().setMaxRecycledViews(0, 30);
+        // Hızlı kaydırmada (fling) görsel indirmeyi duraklat, durunca sürdür: düşük donanımda belirgin akıcılık
+        rvItems.addOnScrollListener(new RecyclerView.OnScrollListener() {
+            @Override
+            public void onScrollStateChanged(RecyclerView recyclerView, int newState) {
+                if (newState == RecyclerView.SCROLL_STATE_SETTLING) {
+                    Glide.with(BrowseActivity.this).pauseRequests();
+                } else {
+                    Glide.with(BrowseActivity.this).resumeRequests();
+                }
+            }
+        });
+        setupPreview();
+        setupBackHandling();
 
         categoryAdapter = new CategoryAdapter(this);
         rvCategories.setLayoutManager(new LinearLayoutManager(this));
@@ -247,12 +285,14 @@ public class BrowseActivity extends BaseActivity
                 || shownAdult != ParentalLock.enabled(this)
                 || mode == Mode.HISTORY; // geçmiş oynatıcıdan dönünce değişmiş olabilir
         if (changed) rebuild(false); // kaldığın yerde kal; yalnızca kategori/arama değişince başa dön
+        resumePreview();
     }
 
     @Override
     protected void onStop() {
         super.onStop();
         repo.removeListener(repoListener);
+        releasePreview();
     }
 
     @Override
@@ -461,6 +501,14 @@ public class BrowseActivity extends BaseActivity
         }
         itemsAdapter.setItems(r.items);
         if (resetScroll) rvItems.scrollToPosition(0);
+        if (tvFocusPending && !r.items.isEmpty() && Ui.isTv(this)) {
+            // Kumandada başlangıç odağı: kanal/film listesinin ilk öğesi
+            tvFocusPending = false;
+            rvItems.post(() -> {
+                View first = rvItems.getChildAt(0);
+                if (first != null) first.requestFocus();
+            });
+        }
         tvCount.setText(r.items.size() + " öğe");
 
         if (r.items.isEmpty()) {
@@ -556,20 +604,213 @@ public class BrowseActivity extends BaseActivity
             return;
         }
 
+        if (previewEnabled && item.kind == StreamItem.Kind.LIVE) {
+            // Kanala dokun/OK: köşede önizle; aynı kanala tekrar dokun/OK: tam ekran
+            if (previewItem != null && sameStream(previewItem, item)) {
+                playFullscreen(item);
+            } else {
+                startPreview(item);
+            }
+            return;
+        }
+        playFullscreen(item);
+    }
+
+    private void playFullscreen(StreamItem item) {
+        releasePreview(); // iki donanım çözücüsü birden açık kalmasın (zayıf TV kutularında önemli)
         // Kuyruk: canlıda aynı türdeki görünen kanallar (kanal değiştirme), filmde yalnızca kendisi
         List<StreamItem> queue = new ArrayList<>();
         int startIndex = 0;
         if (item.kind == StreamItem.Kind.VOD) {
             queue.add(item);
         } else {
+            boolean found = false;
             for (StreamItem s : itemsAdapter.getItems()) {
                 if (s.kind != item.kind || s.isSeriesContainer()) continue;
-                if (s == item) startIndex = queue.size();
+                if (sameStream(s, item)) {
+                    startIndex = queue.size();
+                    found = true;
+                }
                 queue.add(s);
+            }
+            if (!found) {
+                // Öğe görünen listede yok (örn. geçmişten gelen önizleme kanalı): başa ekle
+                queue.add(0, item);
+                startIndex = 0;
             }
         }
         PlaybackQueue.set(queue, startIndex);
         startActivity(new Intent(this, PlayerActivity.class));
+    }
+
+    // ------------------------------------------------------------ Canlı TV önizleme (köşedeki oynatıcı)
+
+    private static boolean sameStream(StreamItem a, StreamItem b) {
+        return a.kind == b.kind && a.id.equals(b.id) && a.directUrl.equals(b.directUrl);
+    }
+
+    private void setupPreview() {
+        previewPane = findViewById(R.id.previewPane);
+        if (!previewEnabled) {
+            previewPane.setVisibility(View.GONE);
+            return;
+        }
+        previewPane.setVisibility(View.VISIBLE);
+        // Önizleme paneline yer açmak için kategori paneli daralır
+        sidebar.getLayoutParams().width = getResources().getDimensionPixelSize(R.dimen.sidebar_width_live);
+        sidebar.requestLayout();
+
+        tvPreviewTitle = findViewById(R.id.tvPreviewTitle);
+        tvPreviewCat = findViewById(R.id.tvPreviewCat);
+        tvPreviewEpg = findViewById(R.id.tvPreviewEpg);
+        tvPreviewHint = findViewById(R.id.tvPreviewHint);
+        btnPreviewFav = findViewById(R.id.btnPreviewFav);
+        pbPreview = findViewById(R.id.pbPreview);
+
+        findViewById(R.id.previewView).setOnClickListener(v -> {
+            if (previewItem != null) playFullscreen(previewItem);
+        });
+        findViewById(R.id.btnPreviewFull).setOnClickListener(v -> {
+            if (previewItem != null) playFullscreen(previewItem);
+            else Toast.makeText(this, "Önce bir kanal seç.", Toast.LENGTH_SHORT).show();
+        });
+        btnPreviewFav.setOnClickListener(v -> {
+            if (previewItem != null) {
+                onFavoriteToggle(previewItem);
+                updatePreviewFav();
+            }
+        });
+        // Oynatılan kanalı listede işaretle
+        itemsAdapter.setMetaProvider(it ->
+                previewItem != null && sameStream(it, previewItem) ? "▶ Önizlemede" : "");
+    }
+
+    private boolean previewAllowedNow() {
+        // Mobil veride (ölçülü bağlantı) otomatik önizleme veri harcar: ayardan açılmadıkça kapalı
+        return Settings.previewOnMobileData(this) || !Ui.isMetered(this);
+    }
+
+    /** Ekran görününce: tam ekrandan dönüldüyse en son izlenen kanalı, yoksa geçmişteki son kanalı önizler. */
+    private void resumePreview() {
+        if (!previewEnabled) return;
+        StreamItem q = PlaybackQueue.current();
+        if (q != null && q.kind == StreamItem.Kind.LIVE) {
+            previewItem = q; // tam ekranda kanal değiştirdiysen son kanal görünür
+        }
+        if (previewItem == null) {
+            for (StreamItem h : HistoryStore.list(this, repo.getAccount().cacheKey())) {
+                if (h.kind == StreamItem.Kind.LIVE) {
+                    previewItem = h;
+                    break;
+                }
+            }
+        }
+        if (previewItem == null) {
+            tvPreviewHint.setVisibility(View.VISIBLE);
+            return;
+        }
+        updatePreviewInfo();
+        if (previewAllowedNow()) {
+            startPlayer(previewItem);
+        } else {
+            tvPreviewHint.setText("Mobil veride önizleme kapalı.\nTam ekran için ▶ düğmesine bas.");
+            tvPreviewHint.setVisibility(View.VISIBLE);
+        }
+    }
+
+    private void startPreview(StreamItem item) {
+        if (!previewAllowedNow()) {
+            playFullscreen(item); // veri tasarrufu: doğrudan tam ekran (eski davranış)
+            return;
+        }
+        previewItem = item;
+        updatePreviewInfo();
+        startPlayer(item);
+        itemsAdapter.notifyDataSetChanged(); // «Önizlemede» işareti
+    }
+
+    private void startPlayer(StreamItem item) {
+        if (preview == null) {
+            preview = new PreviewPlayer(this, (PlayerView) findViewById(R.id.previewView),
+                    (buffering, error) -> {
+                        if (isFinishing() || isDestroyed()) return;
+                        pbPreview.setVisibility(buffering ? View.VISIBLE : View.GONE);
+                        if (error != null) {
+                            tvPreviewHint.setText(error);
+                            tvPreviewHint.setVisibility(View.VISIBLE);
+                        } else if (!buffering) {
+                            tvPreviewHint.setVisibility(View.GONE);
+                        }
+                    });
+        }
+        tvPreviewHint.setVisibility(View.GONE);
+        preview.play(item, repo.getAccount());
+    }
+
+    private void releasePreview() {
+        epgToken++;
+        if (preview != null) {
+            preview.release();
+            preview = null;
+        }
+    }
+
+    private void updatePreviewInfo() {
+        if (previewItem == null) return;
+        tvPreviewTitle.setText(previewItem.name);
+        tvPreviewCat.setText(previewItem.categoryName);
+        tvPreviewEpg.setText("");
+        updatePreviewFav();
+
+        Account a = repo.getAccount();
+        if (a.isXtream() && !previewItem.hasDirectUrl()) {
+            final int tok = ++epgToken;
+            EpgRepository.load(a, previewItem.id, false, list -> {
+                if (tok != epgToken || isFinishing() || isDestroyed()) return;
+                tvPreviewEpg.setText(summarizeEpg(list));
+            });
+        }
+    }
+
+    private void updatePreviewFav() {
+        if (previewItem == null) return;
+        boolean fav = repo.getFavorites().contains(previewItem);
+        btnPreviewFav.setText(fav ? "♥" : "♡");
+    }
+
+    private static String summarizeEpg(List<EpgEntry> list) {
+        long now = System.currentTimeMillis() / 1000L;
+        EpgEntry cur = null;
+        EpgEntry next = null;
+        for (EpgEntry e : list) {
+            if (e.isNow(now)) cur = e;
+            else if (e.start > now && (next == null || e.start < next.start)) next = e;
+        }
+        StringBuilder sb = new StringBuilder();
+        if (cur != null) sb.append("Şimdi: ").append(cur.title);
+        if (next != null) {
+            if (sb.length() > 0) sb.append("\n");
+            sb.append("Sonra: ").append(next.title);
+        }
+        return sb.toString();
+    }
+
+    // ------------------------------------------------------------ geri tuşu (kumanda / TV)
+
+    private void setupBackHandling() {
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            @Override
+            public void handleOnBackPressed() {
+                // TV'de içerikteyken Geri önce kategori paneline döner; panelde Geri ekrandan çıkar
+                if (Ui.isTv(BrowseActivity.this) && hasSidebar() && !rvCategories.hasFocus()
+                        && !etCatSearch.hasFocus()) {
+                    rvCategories.requestFocus();
+                    return;
+                }
+                setEnabled(false);
+                getOnBackPressedDispatcher().onBackPressed();
+            }
+        });
     }
 
     @Override

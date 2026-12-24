@@ -27,7 +27,11 @@ public abstract class BaseActivity extends AppCompatActivity {
         super.setContentView(layoutResID);
         View content = findViewById(android.R.id.content);
         if (content instanceof android.view.ViewGroup && ((android.view.ViewGroup) content).getChildCount() > 0) {
-            Ui.applySafeInsets(((android.view.ViewGroup) content).getChildAt(0));
+            // TV'lerde ekran kenarına taşan görüntüyü (overscan) önlemek için ek boşluk
+            float d = getResources().getDisplayMetrics().density;
+            boolean tv = Ui.isTv(this);
+            Ui.applySafeInsets(((android.view.ViewGroup) content).getChildAt(0), true, true, true, true,
+                    tv ? (int) (24 * d) : 0, tv ? (int) (12 * d) : 0);
         }
         Ui.hideSystemBars(getWindow());
     }
