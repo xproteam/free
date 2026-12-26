@@ -226,3 +226,7 @@
 - Xtream bölümüne eklenen favori hiçbir yerde görünmüyordu (kalp gizlendi).
 - Kumandada «Duraklat» tuşu oynatmayı başlatabiliyordu; ekran kilidinde ses tuşları çalışmıyordu.
 - M3U başlığında tırnak işareti varsa kanal adı kayboluyordu.
+
+---
+# v6.9.3
+- Liste ekranı açılırken çökme (Xiaomi, Android 16): `fg_focusable.xml` içindeki `?attr` kaldırıldı.
