@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Tema rengi: ThemeColor sınıfı mcc=903 ile seçer -->
+<resources>
+    <color name="accent">#B58CFF</color>
+    <color name="accent_a00">#00B58CFF</color>
+    <color name="accent_a26">#26B58CFF</color>
+    <color name="accent_a38">#38B58CFF</color>
+    <color name="accent_ab3">#B3B58CFF</color>
+    <color name="accent_ae6">#E6B58CFF</color>
+    <color name="accent_dark">#8A60D8</color>
+    <color name="accent_dark_acc">#CC8A60D8</color>
+    <color name="accent_deep">#6F4BB5</color>
+    <color name="accent_rating_ae6">#E67A4FD0</color>
+    <color name="accent_soft">#6D46B8</color>
+    <color name="accent_soft_a14">#146D46B8</color>
+    <color name="accent_soft_a40">#406D46B8</color>
+    <color name="on_accent">#12081F</color>
+</resources>

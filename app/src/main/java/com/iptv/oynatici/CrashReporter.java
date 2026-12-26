@@ -72,7 +72,7 @@ public final class CrashReporter {
     static String sanitize(Context c, String text) {
         String s = text;
         s = s.replaceAll("(?i)(password|pass|pwd|username|user)=[^&\\s\"']+", "$1=***");
-        s = s.replaceAll("(?i)/(live|movie|series)/[^/\\s]+/[^/\\s]+/", "/$1/***/***/");
+        s = s.replaceAll("(?i)/(live|movie|series|timeshift)/[^/\\s]+/[^/\\s]+/", "/$1/***/***/");
         try {
             Account a = Account.load(c);
             s = Http.mask(s, a.user, a.pass);

@@ -126,6 +126,7 @@ public class PlayerActivity extends AppCompatActivity {
 
     // ---- durum
     private ExoPlayer player;
+    private CastHelper castHelper;
     private Account account;
     private StreamItem current;
 
@@ -218,7 +219,7 @@ public class PlayerActivity extends AppCompatActivity {
             if (state == Player.STATE_READY) {
                 reconnects = 0;
                 hideMessage();
-                if (!historyAdded && current != null) {
+                if (!historyAdded && current != null && !isCatchUp()) {
                     // Yayın gerçekten açıldıysa «Son izlenenler»e yaz (hızlı kanal gezerken boşuna kayıt oluşmaz)
                     historyAdded = true;
                     HistoryStore.add(PlayerActivity.this, account.cacheKey(), current);
@@ -249,6 +250,11 @@ public class PlayerActivity extends AppCompatActivity {
     };
 
     // ------------------------------------------------------------------ yaşam döngüsü
+
+    @Override
+    protected void attachBaseContext(android.content.Context base) {
+        super.attachBaseContext(ThemeColor.wrap(base));
+    }
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -328,6 +334,25 @@ public class PlayerActivity extends AppCompatActivity {
         setupSeekBar();
 
         setupGestures();
+
+        castHelper = CastHelper.create(this, findViewById(R.id.btnPip), new CastHelper.Listener() {
+            @Override
+            public void onCastConnected() {
+                if (player == null || current == null) return;
+                saveResume(); // TV, telefonda kalınan yerden sürsün
+                castCurrent();
+            }
+
+            @Override
+            public void onCastDisconnected(long positionMs) {
+                if (player == null || current == null) return;
+                if (!isLive() && !isCatchUp() && positionMs > 10_000L) {
+                    ResumeStore.put(PlayerActivity.this, resumeKey(), positionMs);
+                }
+                hideMessage();
+                playVariant(true);
+            }
+        });
 
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
             @Override
@@ -438,6 +463,7 @@ public class PlayerActivity extends AppCompatActivity {
     @Override
     protected void onStart() {
         super.onStart();
+        if (castHelper != null) castHelper.register();
         if (Build.VERSION.SDK_INT > 23) {
             startPlayback();
         }
@@ -466,6 +492,7 @@ public class PlayerActivity extends AppCompatActivity {
         if (Build.VERSION.SDK_INT > 23) {
             stopPlayback();
         }
+        if (castHelper != null) castHelper.unregister();
     }
 
     @Override
@@ -563,6 +590,9 @@ public class PlayerActivity extends AppCompatActivity {
     }
 
     private void stopPlayback() {
+        if (casting() && current != null && !isLive() && !isCatchUp() && castHelper.position() > 10_000L) {
+            ResumeStore.put(this, resumeKey(), castHelper.position());
+        }
         saveResume();
         handler.removeCallbacks(retryRunnable);
         handler.removeCallbacks(epgRunnable);
@@ -603,7 +633,8 @@ public class PlayerActivity extends AppCompatActivity {
         reconnects = 0;
         hideMessage();
         handler.removeCallbacks(retryRunnable);
-        playVariant(true);
+        if (casting()) castCurrent();
+        else playVariant(true);
         startEpgIfNeeded();
         if (panelMode == PANEL_EPG) fillEpgPanel();
     }
@@ -647,6 +678,22 @@ public class PlayerActivity extends AppCompatActivity {
         }
     }
 
+    private boolean casting() {
+        return castHelper != null && castHelper.isConnected();
+    }
+
+    /** Geçerli yayını TV'ye gönderir; telefondaki oynatma durur (tek bağlantı hakkı boşa harcanmasın). */
+    private void castCurrent() {
+        handler.removeCallbacks(retryRunnable);
+        player.stop();
+        player.clearMediaItems();
+        long start = isLive() || isCatchUp() ? 0L : ResumeStore.get(this, resumeKey());
+        castHelper.load(current.resolvePlayUrl(account.host, account.user, account.pass),
+                current.name, isLive(), start);
+        showMessage("Chromecast'te oynatılıyor");
+        if (!isCatchUp()) HistoryStore.add(this, account.cacheKey(), current);
+    }
+
     private void playVariant(boolean allowResume) {
         if (player == null || variantIndex >= variants.size()) return;
         Variant v = variants.get(variantIndex);
@@ -657,7 +704,7 @@ public class PlayerActivity extends AppCompatActivity {
         }
 
         long start = C.TIME_UNSET;
-        if (allowResume && current.kind != StreamItem.Kind.LIVE) {
+        if (allowResume && current.kind != StreamItem.Kind.LIVE && !isCatchUp()) {
             long pos = ResumeStore.get(this, resumeKey());
             if (pos > 5_000L) {
                 start = pos;
@@ -722,6 +769,7 @@ public class PlayerActivity extends AppCompatActivity {
             }
             return;
         }
+        if (isCatchUp()) return;
         ResumeStore.markDone(this, resumeKey());
         if (current.kind == StreamItem.Kind.SERIES && PlaybackQueue.moveNoWrap()) {
             loadCurrent(); // sonraki bölüm
@@ -777,8 +825,8 @@ public class PlayerActivity extends AppCompatActivity {
         vodBox.setVisibility(live ? View.GONE : View.VISIBLE);
         liveBox.setVisibility(live && xtreamLive() ? View.VISIBLE : View.GONE);
         // Xtream bölümleri favori listesinde gösterilemez (liste yalnızca dizileri içerir): kalbi gizle
-        btnFav.setVisibility(current.kind == StreamItem.Kind.SERIES && current.hasDirectUrl()
-                && account.isXtream() ? View.GONE : View.VISIBLE);
+        btnFav.setVisibility(isCatchUp() || (current.kind == StreamItem.Kind.SERIES && current.hasDirectUrl()
+                && (account.isXtream() || current.id.startsWith("ep:"))) ? View.GONE : View.VISIBLE);
         updateFavIcon();
         updatePlayIcon();
     }
@@ -791,6 +839,10 @@ public class PlayerActivity extends AppCompatActivity {
 
     private void togglePlay() {
         if (player == null) return;
+        if (casting()) {
+            castHelper.togglePlay();
+            return;
+        }
         if (player.getPlaybackState() == Player.STATE_ENDED) {
             player.seekToDefaultPosition();
             player.prepare();
@@ -946,7 +998,7 @@ public class PlayerActivity extends AppCompatActivity {
             if (isFinishing() || isDestroyed() || item != current) return; // kanal değişmişse eski cevabı at
             epgList = list;
             renderEpg();
-            if (panelMode == PANEL_EPG) fillEpgPanel();
+            if (panelMode == PANEL_EPG && !showingArchive) fillEpgPanel();
         });
     }
 
@@ -1005,6 +1057,7 @@ public class PlayerActivity extends AppCompatActivity {
         final String icon;
         final boolean current;
         final int index;
+        Runnable action; // tıklanabilir bilgi satırı (arşiv)
 
         Row(String time, String title, String sub, String icon, boolean current, int index) {
             this.time = time;
@@ -1074,8 +1127,12 @@ public class PlayerActivity extends AppCompatActivity {
                 });
             } else {
                 h.logo.setVisibility(View.GONE);
-                h.root.setOnClickListener(null);
-                h.root.setClickable(false);
+                if (r.action != null) {
+                    h.root.setOnClickListener(v -> r.action.run());
+                } else {
+                    h.root.setOnClickListener(null);
+                    h.root.setClickable(false);
+                }
             }
         }
 
@@ -1108,6 +1165,7 @@ public class PlayerActivity extends AppCompatActivity {
     }
 
     private void openPanel(int mode) {
+        showingArchive = false;
         panelMode = mode;
         handler.removeCallbacks(hideRunnable);
         sidePanel.setVisibility(View.VISIBLE);
@@ -1121,6 +1179,7 @@ public class PlayerActivity extends AppCompatActivity {
     }
 
     private void closePanel() {
+        showingArchive = false;
         panelMode = PANEL_NONE;
         sidePanel.setVisibility(View.GONE);
         if (controlsVisible) scheduleHide();
@@ -1129,14 +1188,86 @@ public class PlayerActivity extends AppCompatActivity {
     private void fillEpgPanel() {
         long now = System.currentTimeMillis() / 1000L;
         List<Row> rows = new ArrayList<>();
+        Row archive = new Row("", "⟲  Geçmiş programlar", "Arşivden izle (sağlayıcı destekliyorsa)",
+                null, false, -1);
+        archive.action = this::loadArchive;
+        rows.add(archive);
         for (EpgEntry e : epgList) {
             String time = hm.format(new Date(e.start * 1000L)) + " – " + hm.format(new Date(e.end * 1000L));
             if (e.isNow(now)) time = "ŞİMDİ  " + time;
             rows.add(new Row(time, e.title, e.desc == null ? "" : e.desc, null, e.isNow(now), -1));
         }
         rvPanel.setAdapter(new PanelAdapter(rows, false));
-        tvPanelEmpty.setText("Bu kanal için program bilgisi bulunamadı.");
-        tvPanelEmpty.setVisibility(rows.isEmpty() ? View.VISIBLE : View.GONE);
+        tvPanelEmpty.setVisibility(View.GONE);
+    }
+
+    // ------------------------------------------------------------------ geriye dönük izleme
+
+    private boolean showingArchive = false;
+
+    private boolean isCatchUp() {
+        return current != null && current.id.startsWith(CatchUp.ID_PREFIX);
+    }
+
+    private void showArchiveRows(List<Row> rows) {
+        tvPanelTitle.setText("Geçmiş programlar");
+        tvPanelEmpty.setVisibility(View.GONE);
+        rvPanel.setAdapter(new PanelAdapter(rows, false));
+    }
+
+    private void loadArchive() {
+        if (!xtreamLive()) return;
+        showingArchive = true;
+        final StreamItem channel = current;
+        final Account acc = account;
+        List<Row> wait = new ArrayList<>();
+        wait.add(new Row("", "Yükleniyor...", "", null, false, -1));
+        showArchiveRows(wait);
+        new Thread(() -> {
+            List<CatchUp.Program> found = null;
+            String error = "";
+            try {
+                found = XtreamApi.fetchArchive(acc.host, acc.user, acc.pass, channel.id);
+            } catch (Throwable t) {
+                error = Http.friendly(t, acc.user, acc.pass);
+            }
+            final List<CatchUp.Program> list = found;
+            final String err = error;
+            handler.post(() -> {
+                if (isFinishing() || isDestroyed() || channel != current || !showingArchive) return;
+                SimpleDateFormat day = new SimpleDateFormat("dd.MM  HH:mm", Locale.ROOT);
+                List<Row> rows = new ArrayList<>();
+                if (list == null) {
+                    rows.add(new Row("", "Arşiv alınamadı", err, null, false, -1));
+                } else if (list.isEmpty()) {
+                    rows.add(new Row("", "Bu kanal için arşiv yok", "", null, false, -1));
+                } else {
+                    for (CatchUp.Program p : list) {
+                        Row row = new Row(day.format(new Date(p.start * 1000L)), p.title, "", null, false, -1);
+                        row.action = () -> playArchive(channel, p);
+                        rows.add(row);
+                    }
+                }
+                showArchiveRows(rows);
+            });
+        }).start();
+    }
+
+    private void playArchive(StreamItem channel, CatchUp.Program p) {
+        String url = CatchUp.url(account.host, account.user, account.pass, channel.id, p);
+        if (url.isEmpty()) {
+            flash("Bu program için arşiv adresi oluşturulamadı");
+            return;
+        }
+        List<StreamItem> queue = new ArrayList<>();
+        queue.add(new StreamItem(StreamItem.Kind.VOD, CatchUp.ID_PREFIX + channel.id + ":" + p.start,
+                channel.name + " • " + p.title, "", channel.categoryName, channel.icon, "ts", "", url));
+        closePanel();
+        stopPlayback(); // tampon ayarları canlıdan kayda göre yeniden kurulsun
+        PlaybackQueue.set(queue, 0);
+        current = PlaybackQueue.current();
+        startPlayback();
+        showControls(); // konum çubuğu güncellemesi yeniden başlasın
     }
 
     private void fillListPanel() {
@@ -1174,7 +1305,7 @@ public class PlayerActivity extends AppCompatActivity {
                 .setSingleChoiceItems(labels, checked, (dialog, which) -> {
                     speed = values[which];
                     if (player != null) player.setPlaybackParameters(new PlaybackParameters(speed));
-                    btnSpeed.setColorFilter(speed == 1f ? 0xFFFFFFFF : 0xFFFFA62B);
+                    btnSpeed.setColorFilter(speed == 1f ? 0xFFFFFFFF : getResources().getColor(R.color.accent));
                     flash("Hız: " + labels[which].split(" ")[0]);
                     dialog.dismiss();
                 })
@@ -1199,7 +1330,7 @@ public class PlayerActivity extends AppCompatActivity {
                     } else {
                         flash("Uyku zamanlayıcı kapatıldı");
                     }
-                    btnSleep.setColorFilter(sleepMinutes > 0 ? 0xFFFFA62B : 0xFFFFFFFF);
+                    btnSleep.setColorFilter(sleepMinutes > 0 ? getResources().getColor(R.color.accent) : 0xFFFFFFFF);
                     dialog.dismiss();
                 })
                 .create();
@@ -1406,7 +1537,7 @@ public class PlayerActivity extends AppCompatActivity {
     }
 
     private void saveResume() {
-        if (player == null || current == null || current.kind == StreamItem.Kind.LIVE) return;
+        if (player == null || current == null || current.kind == StreamItem.Kind.LIVE || isCatchUp()) return;
         long dur = player.getDuration();
         long pos = player.getCurrentPosition();
         if (dur == C.TIME_UNSET || dur <= 0) return;

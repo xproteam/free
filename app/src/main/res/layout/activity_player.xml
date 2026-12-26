@@ -184,7 +184,7 @@
             android:layout_marginStart="14dp"
             android:padding="16dp"
             android:src="@drawable/ic_pause"
-            android:tint="#1A1206"
+            android:tint="@color/on_accent"
             android:background="@drawable/bg_ctrl_big"
             android:clickable="true"
             android:focusable="true"

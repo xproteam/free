@@ -656,7 +656,7 @@ public class BrowseActivity extends BaseActivity
     public void onItemClick(StreamItem item) {
         Account account = repo.getAccount();
         if (item.isSeriesContainer()) {
-            if (!account.isXtream()) {
+            if (!account.isXtream() && !item.id.startsWith(SeriesGrouper.ID_PREFIX)) {
                 Toast.makeText(this, "Bölüm listesi yalnızca Xtream kaynaklarında desteklenir.",
                         Toast.LENGTH_SHORT).show();
                 return;
@@ -776,7 +776,8 @@ public class BrowseActivity extends BaseActivity
 
     private boolean previewAllowedNow() {
         // Mobil veride (ölçülü bağlantı) otomatik önizleme veri harcar: ayardan açılmadıkça kapalı
-        return Settings.previewOnMobileData(this) || !Ui.isMetered(this);
+        // Chromecast açıkken kanal doğrudan TV'ye gider; ikinci bağlantı açılmaz
+        return !CastHelper.isCasting(this) && (Settings.previewOnMobileData(this) || !Ui.isMetered(this));
     }
 
     /** Ekran görününce: tam ekrandan dönüldüyse en son izlenen kanalı, yoksa geçmişteki son kanalı önizler. */
@@ -807,7 +808,7 @@ public class BrowseActivity extends BaseActivity
         if (previewAllowedNow()) {
             startPlayer(previewItem);
         } else {
-            tvPreviewHint.setText("Mobil veride önizleme kapalı.\nTam ekran için ▶ düğmesine bas.");
+            tvPreviewHint.setText("Önizleme kapalı (mobil veri veya Chromecast).\nTam ekran için ▶ düğmesine bas.");
             tvPreviewHint.setVisibility(View.VISIBLE);
         }
     }

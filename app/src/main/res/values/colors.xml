@@ -4,11 +4,23 @@
     <color name="surface">#131A28</color>
     <color name="surface_hi">#1C2538</color>
     <color name="stroke">#2A3650</color>
-    <color name="accent">#FFA62B</color>
-    <color name="accent_soft">#A8620F</color>
     <color name="text_primary">#F1F5FB</color>
     <color name="text_secondary">#9AA8C0</color>
     <color name="text_hint">#6B7992</color>
     <color name="danger">#FF6B6B</color>
     <color name="splash_bg">#0C1220</color>
+    <color name="accent">#FFA62B</color>
+    <color name="accent_a00">#00FFA62B</color>
+    <color name="accent_a26">#26FFA62B</color>
+    <color name="accent_a38">#38FFA62B</color>
+    <color name="accent_ab3">#B3FFA62B</color>
+    <color name="accent_ae6">#E6FFA62B</color>
+    <color name="accent_dark">#C77A0F</color>
+    <color name="accent_dark_acc">#CCC77A0F</color>
+    <color name="accent_deep">#A85F0F</color>
+    <color name="accent_rating_ae6">#E6D9680A</color>
+    <color name="accent_soft">#A8620F</color>
+    <color name="accent_soft_a14">#14A8620F</color>
+    <color name="accent_soft_a40">#40A8620F</color>
+    <color name="on_accent">#1A1206</color>
 </resources>

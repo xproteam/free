@@ -125,6 +125,12 @@ public class SettingsActivity extends BaseActivity {
             tvBuffer.setText(buffers[next]);
         });
 
+        ((android.widget.TextView) findViewById(R.id.tvThemeVal)).setText(ThemeColor.NAMES[ThemeColor.current(this)]);
+        findViewById(R.id.rowTheme).setOnClickListener(v -> {
+            Settings.setThemeColor(this, (ThemeColor.current(this) + 1) % ThemeColor.NAMES.length);
+            recreate();
+        });
+
         findViewById(R.id.btnBack).setOnClickListener(v -> finish());
         findViewById(R.id.rowLimit).setOnClickListener(v -> {
             boolean now = !sw.isChecked();

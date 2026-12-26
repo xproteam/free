@@ -3,9 +3,9 @@
 <selector xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:state_focused="true">
         <shape android:shape="rectangle">
-            <solid android:color="#26FFA62B" />
+            <solid android:color="@color/accent_a26" />
             <corners android:radius="8dp" />
-            <stroke android:width="3dp" android:color="#FFA62B" />
+            <stroke android:width="3dp" android:color="@color/accent" />
         </shape>
     </item>
     <!-- Tema değişkeni (?attr) kullanma: bazı cihazlarda bu dosya temasız yüklenip uygulamayı çökertiyor -->

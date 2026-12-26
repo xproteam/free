@@ -237,3 +237,10 @@
 - Yeni: film/dizide «Son eklenen» sıralaması (Xtream), en-boy oranının hatırlanması, abonelik bitiş uyarısı, çıkmak için iki kez geri.
 - Performans: önizlemede yalnızca ilgili satırlar çizilir; oynatıcılar tek bağlantı havuzunu paylaşır.
 - Düzeltme: kilitsiz yedek yükleyerek yetişkin kilidi kapatılamaz.
+
+---
+# v7.1.0
+- Geriye dönük izleme: program rehberi panelinde «Geçmiş programlar» (Xtream, sağlayıcı destekliyorsa).
+- M3U dizileri dizi/sezon altında gruplanır (listeyi bir kez yenile).
+- Chromecast (telefon): oynatıcıda yayın düğmesi.
+- Tema rengi: Ayarlar → Turuncu / Mavi / Yeşil / Mor.

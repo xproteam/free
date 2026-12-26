@@ -11,7 +11,7 @@
         <shape android:shape="rectangle">
             <solid android:color="#1A2336" />
             <corners android:radius="14dp" />
-            <stroke android:width="2dp" android:color="#FFA62B" />
+            <stroke android:width="2dp" android:color="@color/accent" />
         </shape>
     </item>
     <item>

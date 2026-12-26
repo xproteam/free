@@ -20,7 +20,7 @@ import java.util.zip.GZIPOutputStream;
 public final class CacheStore {
 
     private static final int MAGIC = 0x49505456; // "IPTV"
-    private static final int VERSION = 2; // 2: eklenme zamanı
+    private static final int VERSION = 3; // 2: eklenme zamanı, 3: M3U bölümleri
     private static final int MAX_FIELD = 20_000;
 
     private CacheStore() {
@@ -46,6 +46,7 @@ public final class CacheStore {
             writeItems(out, b.liveItems);
             writeItems(out, b.vodItems);
             writeItems(out, b.seriesItems);
+            writeItems(out, b.episodeItems);
         } catch (IOException e) {
             //noinspection ResultOfMethodCallIgnored
             tmp.delete();
@@ -79,6 +80,7 @@ public final class CacheStore {
             readItems(in, StreamItem.Kind.LIVE, b.liveItems, version);
             readItems(in, StreamItem.Kind.VOD, b.vodItems, version);
             readItems(in, StreamItem.Kind.SERIES, b.seriesItems, version);
+            if (version >= 3) readItems(in, StreamItem.Kind.SERIES, b.episodeItems, version);
             return b;
         } catch (IOException | RuntimeException e) {
             //noinspection ResultOfMethodCallIgnored

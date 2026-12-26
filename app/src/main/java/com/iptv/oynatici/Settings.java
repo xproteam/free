@@ -93,6 +93,16 @@ public final class Settings {
         sp(c).edit().putInt("resize_mode", v).apply();
     }
 
+    /** 0 = Turuncu, 1 = Mavi, 2 = Yeşil, 3 = Mor. */
+    public static int themeColor(Context c) {
+        // attachBaseContext içinde de çağrılır: bu aşamada getApplicationContext() boş olabilir
+        return c.getSharedPreferences(PREF, Context.MODE_PRIVATE).getInt("theme_color", 0);
+    }
+
+    public static void setThemeColor(Context c, int v) {
+        sp(c).edit().putInt("theme_color", v).apply();
+    }
+
     // ---- Açılış sayfası ve sıralama
 
     /** Uygulama açılınca otomatik gidilecek sayfa: 0 Ana ekran, 1 Canlı TV, 2 Filmler, 3 Diziler, 4 Favoriler, 5 Son izlenenler. */

@@ -16,9 +16,17 @@ import androidx.core.view.WindowCompat;
 public abstract class BaseActivity extends AppCompatActivity {
 
     @Override
+    protected void attachBaseContext(android.content.Context base) {
+        super.attachBaseContext(ThemeColor.wrap(base));
+    }
+
+    private int appliedTheme;
+
+    @Override
     protected void onCreate(Bundle savedInstanceState) {
         Ui.allowCutout(getWindow());
         super.onCreate(savedInstanceState);
+        appliedTheme = ThemeColor.current(this);
         // Android TV / Google TV'yi kendisi algılar: TV'de hep yatay. Telefonda sistemin yönüne uyar (dikey/yatay).
         if (Ui.isTv(this)) {
             setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
@@ -43,6 +51,10 @@ public abstract class BaseActivity extends AppCompatActivity {
     @Override
     protected void onResume() {
         super.onResume();
+        if (appliedTheme != ThemeColor.current(this)) {
+            recreate(); // ayarlardan tema rengi değiştiyse ekranı yeni renkle kur
+            return;
+        }
         Ui.applyBars(this);
     }
 

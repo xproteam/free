@@ -101,6 +101,12 @@ public final class M3uParser {
             String title = pendingTitle.isEmpty() ? ("Yayın #" + counter) : pendingTitle;
 
             StreamItem.Kind kind = detectKind(url, group);
+            String lowerUrl = url.toLowerCase(Locale.ROOT);
+            // «Dizi Adı S01E02» biçimindeki kayıtlar .mp4 olsa da dizidir
+            if (!lowerUrl.contains("/live/") && !lowerUrl.contains("/movie/")
+                    && SeriesGrouper.parse(title) != null) {
+                kind = StreamItem.Kind.SERIES;
+            }
             StreamItem item = new StreamItem(kind, String.valueOf(counter++), title,
                     group, group, pendingLogo, "", "", url);
 
@@ -130,6 +136,7 @@ public final class M3uParser {
         bundle.liveCategories.addAll(liveGroups.values());
         bundle.vodCategories.addAll(vodGroups.values());
         bundle.seriesCategories.addAll(seriesGroups.values());
+        SeriesGrouper.group(bundle);
         return bundle;
     }
 

@@ -79,7 +79,8 @@ public class EpisodesActivity extends BaseActivity implements MediaAdapter.Liste
         this.recyclerView = recycler;
 
         final Account account = Account.load(this);
-        if (seriesId == null || !account.isXtream() || !account.hasXtreamCredentials()) {
+        final boolean m3u = seriesId != null && seriesId.startsWith(SeriesGrouper.ID_PREFIX);
+        if (seriesId == null || (!m3u && (!account.isXtream() || !account.hasXtreamCredentials()))) {
             Toast.makeText(this, "Dizi bilgisi alınamadı.", Toast.LENGTH_SHORT).show();
             finish();
             return;
@@ -93,6 +94,15 @@ public class EpisodesActivity extends BaseActivity implements MediaAdapter.Liste
             if (pos > 0) return "▶ " + formatPos(pos) + "'den devam";
             return "";
         });
+
+        if (m3u) {
+            progress.setVisibility(View.GONE);
+            XtreamApi.SeriesDetail local = new XtreamApi.SeriesDetail();
+            local.episodes.addAll(SeriesGrouper.episodes(Repository.get(this).getData(), seriesId));
+            if (local.episodes.isEmpty()) tvStatus.setText("Bölüm bulunamadı. Ana ekrandan listeyi yenile.");
+            else showEpisodes(local);
+            return;
+        }
 
         final String cacheKey = account.cacheKey() + "|" + seriesId;
         synchronized (DETAIL_CACHE) {

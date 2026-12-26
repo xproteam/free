@@ -12,7 +12,7 @@
                 android:centerX="0.2"
                 android:centerY="0.1"
                 android:gradientRadius="70%p"
-                android:startColor="#40A8620F"
+                android:startColor="@color/accent_soft_a40"
                 android:endColor="#00000000" />
         </shape>
     </item>
