@@ -85,6 +85,14 @@ public class SettingsActivity extends BaseActivity {
         final String[] buffers = {"Hızlı", "Dengeli", "Kararlı", "Otomatik"};
         tvFormat.setText(formats[Math.max(0, Math.min(1, Settings.liveFormat(this)))]);
         tvBuffer.setText(buffers[Math.max(0, Math.min(3, Settings.bufferProfile(this)))]);
+        final android.widget.TextView tvStart = findViewById(R.id.tvStartPageVal);
+        final String[] pages = {"Ana ekran", "Canlı TV", "Filmler", "Diziler", "Favoriler", "Son izlenenler"};
+        tvStart.setText(pages[Math.max(0, Math.min(pages.length - 1, Settings.startPage(this)))]);
+        findViewById(R.id.rowStartPage).setOnClickListener(v -> {
+            int next = (Settings.startPage(this) + 1) % pages.length;
+            Settings.setStartPage(this, next);
+            tvStart.setText(pages[next]);
+        });
         final android.widget.TextView tvPrev = findViewById(R.id.tvPreviewVal);
         final android.widget.TextView tvPrevMobile = findViewById(R.id.tvPreviewMobileVal);
         tvPrev.setText(Settings.livePreview(this) ? "Açık" : "Kapalı");

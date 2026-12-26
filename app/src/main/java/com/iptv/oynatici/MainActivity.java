@@ -81,6 +81,10 @@ public class MainActivity extends BaseActivity {
             }
         });
 
+        if (savedInstanceState == null) {
+            showPendingCrashReport();
+        }
+
         if (Ui.isTv(this)) {
             findViewById(R.id.tileLive).requestFocus(); // kumandada ilk odak: Canlı TV kutusu
         }
@@ -161,8 +165,13 @@ public class MainActivity extends BaseActivity {
                 tvStatus.setTextColor(0xFFA39BB0);
                 tvStatus.setText("Liste boş. «Yenile» kutusuna dokun.");
             } else {
-                tvStatus.setTextColor(0xFF5FD38D);
-                tvStatus.setText("Hazır • " + d.total() + " içerik");
+                if (Ui.isOnline(this)) {
+                    tvStatus.setTextColor(0xFF5FD38D);
+                    tvStatus.setText("Hazır • " + d.total() + " içerik");
+                } else {
+                    tvStatus.setTextColor(0xFFFFB347);
+                    tvStatus.setText("Çevrimdışı • kayıtlı liste gösteriliyor (" + d.total() + " içerik)");
+                }
             }
         }
 
@@ -201,7 +210,19 @@ public class MainActivity extends BaseActivity {
             freshLaunch = false;
             if (resumeItem != null && Settings.autoStart(this)) {
                 playResume();
+            } else {
+                openStartPage();
             }
+        }
+    }
+
+    /** Ayarlardaki «Açılış sayfası»na gider (yalnızca uygulama ilk açıldığında, liste hazırken). */
+    private void openStartPage() {
+        String[] modes = {null, BrowseActivity.MODE_LIVE, BrowseActivity.MODE_VOD, BrowseActivity.MODE_SERIES,
+                BrowseActivity.MODE_FAV, BrowseActivity.MODE_HISTORY};
+        int page = Settings.startPage(this);
+        if (page > 0 && page < modes.length) {
+            openBrowse(modes[page]);
         }
     }
 
@@ -228,5 +249,40 @@ public class MainActivity extends BaseActivity {
         }
         PlaybackQueue.set(queue, start);
         startActivity(new Intent(this, PlayerActivity.class));
+    }
+
+    /** Uygulama geçen sefer çöktüyse hata raporunu paylaşma/kopyalama seçeneği sunar. */
+    private void showPendingCrashReport() {
+        final String report = CrashReporter.pending(this);
+        if (report == null) return;
+        String firstLines = report.contains("\n\n")
+                ? report.substring(report.indexOf("\n\n") + 2).split("\n", 4)[0] : "";
+        AlertDialog d = new AlertDialog.Builder(this)
+                .setTitle("Uygulama geçen sefer kapandı")
+                .setMessage("Beklenmedik bir hata oldu. Hata raporunu geliştiriciye göndermek ister misin? "
+                        + "Kullanıcı adı ve şifre rapordan silinir.\n\n" + firstLines)
+                .setPositiveButton("Paylaş", (dialog, which) -> {
+                    Intent send = new Intent(Intent.ACTION_SEND);
+                    send.setType("text/plain");
+                    send.putExtra(Intent.EXTRA_SUBJECT, "Kaplan Player hata raporu");
+                    send.putExtra(Intent.EXTRA_TEXT, report);
+                    try {
+                        startActivity(Intent.createChooser(send, "Hata raporunu paylaş"));
+                    } catch (android.content.ActivityNotFoundException ignored) {
+                    }
+                    CrashReporter.clear(this);
+                })
+                .setNeutralButton("Kopyala", (dialog, which) -> {
+                    android.content.ClipboardManager cm = (android.content.ClipboardManager)
+                            getSystemService(android.content.Context.CLIPBOARD_SERVICE);
+                    if (cm != null) {
+                        cm.setPrimaryClip(android.content.ClipData.newPlainText("Hata raporu", report));
+                        Toast.makeText(this, "Rapor kopyalandı. Sohbete yapıştırabilirsin.", Toast.LENGTH_LONG).show();
+                    }
+                    CrashReporter.clear(this);
+                })
+                .setNegativeButton("Sil", (dialog, which) -> CrashReporter.clear(this))
+                .create();
+        Ui.show(d);
     }
 }

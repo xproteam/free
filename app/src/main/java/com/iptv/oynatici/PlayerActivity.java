@@ -104,6 +104,7 @@ public class PlayerActivity extends AppCompatActivity {
     private ImageView btnPlayPause;
     private ImageView btnPrev;
     private ImageView btnNext;
+    private ImageView btnLast;
     private ImageView btnRew;
     private ImageView btnFwd;
     private ImageView btnFav;
@@ -294,6 +295,7 @@ public class PlayerActivity extends AppCompatActivity {
         btnPlayPause = findViewById(R.id.btnPlayPause);
         btnPrev = findViewById(R.id.btnPrev);
         btnNext = findViewById(R.id.btnNext);
+        btnLast = findViewById(R.id.btnLast);
         btnRew = findViewById(R.id.btnRew);
         btnFwd = findViewById(R.id.btnFwd);
         btnFav = findViewById(R.id.btnFav);
@@ -372,6 +374,7 @@ public class PlayerActivity extends AppCompatActivity {
         tip(btnPlayPause, "Oynat / Duraklat");
         tip(btnPrev, "Önceki");
         tip(btnNext, "Sonraki");
+        tip(btnLast, "Son izlenen kanala dön");
         tip(btnRew, "10 sn geri");
         tip(btnFwd, "10 sn ileri");
         tip(btnFav, "Favori");
@@ -396,6 +399,7 @@ public class PlayerActivity extends AppCompatActivity {
         });
         btnPrev.setOnClickListener(v -> zap(-1));
         btnNext.setOnClickListener(v -> zap(1));
+        btnLast.setOnClickListener(v -> lastChannel());
         btnRew.setOnClickListener(v -> seekBy(-SEEK_STEP_MS));
         btnFwd.setOnClickListener(v -> seekBy(SEEK_STEP_MS));
         btnFav.setOnClickListener(v -> toggleFavorite());
@@ -741,6 +745,17 @@ public class PlayerActivity extends AppCompatActivity {
 
     // ------------------------------------------------------------------ kanal değiştirme
 
+    /** Son izlenen kanala döner (iki kanal arasında gidip gelmek için). */
+    private void lastChannel() {
+        if (!PlaybackQueue.backToPrevious()) {
+            flash("Önceki kanal yok");
+            return;
+        }
+        saveResume();
+        loadCurrent();
+        scheduleHide();
+    }
+
     private void zap(int delta) {
         if (!PlaybackQueue.move(delta)) return;
         saveResume();
@@ -767,6 +782,7 @@ public class PlayerActivity extends AppCompatActivity {
         boolean others = PlaybackQueue.hasOthers();
         btnPrev.setVisibility(others ? View.VISIBLE : View.GONE);
         btnNext.setVisibility(others ? View.VISIBLE : View.GONE);
+        btnLast.setVisibility(live && PlaybackQueue.hasPrevious() ? View.VISIBLE : View.GONE);
         btnChannels.setVisibility(others ? View.VISIBLE : View.GONE);
         btnRew.setVisibility(live ? View.GONE : View.VISIBLE);
         btnFwd.setVisibility(live ? View.GONE : View.VISIBLE);
@@ -1325,6 +1341,10 @@ public class PlayerActivity extends AppCompatActivity {
         }
 
         if (down && playerView != null) {
+            if (k == KeyEvent.KEYCODE_LAST_CHANNEL) {
+                if (isLive()) lastChannel();
+                return true;
+            }
             if (k == KeyEvent.KEYCODE_CHANNEL_UP || k == KeyEvent.KEYCODE_PAGE_UP) {
                 zap(1);
                 return true;

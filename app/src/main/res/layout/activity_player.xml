@@ -214,6 +214,19 @@
             android:focusable="true"
             android:contentDescription="btnNext"
             />
+        <ImageView
+            android:id="@+id/btnLast"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:layout_marginStart="14dp"
+            android:padding="12dp"
+            android:src="@drawable/ic_swap"
+            android:background="@drawable/bg_ctrl_btn"
+            android:clickable="true"
+            android:focusable="true"
+            android:contentDescription="btnLast"
+            android:visibility="gone"
+            />
         </LinearLayout>
 
         <!-- Alt bar -->

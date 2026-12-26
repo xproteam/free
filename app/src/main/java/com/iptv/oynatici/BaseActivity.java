@@ -19,6 +19,10 @@ public abstract class BaseActivity extends AppCompatActivity {
     protected void onCreate(Bundle savedInstanceState) {
         Ui.allowCutout(getWindow());
         super.onCreate(savedInstanceState);
+        // Android TV / Google TV'yi kendisi algılar: TV'de hep yatay. Telefonda sistemin yönüne uyar (dikey/yatay).
+        if (Ui.isTv(this)) {
+            setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
+        }
         WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
     }
 
@@ -33,18 +37,18 @@ public abstract class BaseActivity extends AppCompatActivity {
             Ui.applySafeInsets(((android.view.ViewGroup) content).getChildAt(0), true, true, true, true,
                     tv ? (int) (24 * d) : 0, tv ? (int) (12 * d) : 0);
         }
-        Ui.hideSystemBars(getWindow());
+        Ui.applyBars(this);
     }
 
     @Override
     protected void onResume() {
         super.onResume();
-        Ui.hideSystemBars(getWindow());
+        Ui.applyBars(this);
     }
 
     @Override
     public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
-        if (hasFocus) Ui.hideSystemBars(getWindow());
+        if (hasFocus) Ui.applyBars(this);
     }
 }

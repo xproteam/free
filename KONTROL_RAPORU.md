@@ -186,3 +186,29 @@
 - **Cihazda denenmedi:** önizleme oynatıcı, TV odak davranışı ve geri tuşu akışı gerçek TV/telefonda kontrol edilmeli.
 - Telefonda **dikey (portre) kullanım bu sürümde yok**: uygulama yatay tasarlandı.
 
+---
+# v6.9 – telefonda dikey kullanım, otomatik TV algılama, yeni özellikler
+
+## Dikey (portre) kullanım – yalnızca telefon/tablet
+- **Cihaz türü otomatik algılanır** (`UiModeManager` + `leanback`): TV'de her ekran hep yatay kilitlenir; telefonda sistemin döndürme ayarına uyulur. Oynatıcı her cihazda yatay.
+- Dikey düzenler (`layout-port`): **ana ekran** (büyük Canlı TV kutusu, alt alta kutular, hızlı eylem satırı), **liste** (arama + «☰ Kategoriler» penceresi + sıralama; Canlı TV'de üstte mini oynatıcı ve kanal bilgisi), **film detayı** (afiş + başlık üstte, düğmeler tam genişlik), **Xtream/M3U giriş** ve **Listeler** (yatay iki sütun → tek sütun, kaydırılabilir).
+- Dikeyde durum/gezinme çubukları görünür kalır (yatay ve TV'de tam ekran).
+- Dönüşte ekranlar yeniden oluşturulur (yatay/dikey düzen yüklensin diye); durum (kategori, arama metni) korunur, liste verisi ortak depodan gelir. Splash dönmede yeniden başlamaz.
+
+## Yeni özellikler
+- **Son kanala dön:** oynatıcıda düğme ve kumanda `LAST` tuşu; iki kanal arasında gidip gelir. (Kuyruk mantığı testlerle doğrulandı.)
+- **Açılış sayfası:** Ayarlar'dan Ana ekran / Canlı TV / Filmler / Diziler / Favoriler / Son izlenenler. Yalnızca uygulama ilk açıldığında ve liste hazırken uygulanır.
+- **Çevrimdışı göstergesi:** internet yokken ana ekranda «Çevrimdışı • kayıtlı liste gösteriliyor».
+- **Sıralamayı hatırla:** her ekran türü için seçilen sıralama (A→Z, Z→A, puan) kalıcı.
+
+## Doğrulama
+- XML geçerli; yatay/dikey düzenlerde kimlikler birebir aynı (dikeyde yalnızca `btnCategories` ek); tüm `R.*`/manifest referansları tutarlı; veri katmanı derleniyor; 28 + 9 birim testi geçti; ekran kodlarında kendi API'mize yanlış çağrı yok.
+- **Dikey düzenler gerçek cihazda görülmedi** (bu ortamda emülatör yok): boşluk/yazı boyutu ayarı gerekebilir. İlk kurulumda ana ekran, liste, detay ve giriş ekranını dikeyde kontrol et.
+
+---
+# v6.9.1 – çökme raporu ve sağlamlaştırma
+
+- **Çökme raporlayıcı (`CrashReporter`, `KaplanApp`):** uygulama beklenmedik şekilde kapanırsa hata metni (sürüm, cihaz, Android sürümü, bellek, yığın izi) dosyaya yazılır. Bir sonraki açılışta «Uygulama geçen sefer kapandı» penceresi çıkar: **Paylaş / Kopyala / Sil**. Adreslerdeki ve kayıtlı hesaptaki kullanıcı adı/şifre rapordan silinir (örnek adreslerle test edildi).
+- **Liste ekranı:** arka planda liste hazırlanırken oluşabilecek beklenmedik hata/bellek yetersizliği artık uygulamayı kapatmaz; ekranda «Liste hazırlanamadı (hata türü)» yazar.
+- **Bilinen durum:** v6.7'de bildirilen «Canlı TV / Filmler / Diziler'e girince çökme» için hata metni elimizde yoktu; sebebi doğrulanmadı. v6.8–6.9'da liste ekranı baştan değişti, ancak düzeldiği garanti edilemez. Çökerse rapor otomatik toplanacak.
+

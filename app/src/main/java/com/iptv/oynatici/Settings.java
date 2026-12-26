@@ -83,4 +83,24 @@ public final class Settings {
     public static void setPreviewOnMobileData(Context c, boolean v) {
         sp(c).edit().putBoolean("preview_mobile", v).apply();
     }
+
+    // ---- Açılış sayfası ve sıralama
+
+    /** Uygulama açılınca otomatik gidilecek sayfa: 0 Ana ekran, 1 Canlı TV, 2 Filmler, 3 Diziler, 4 Favoriler, 5 Son izlenenler. */
+    public static int startPage(Context c) {
+        return sp(c).getInt("start_page", 0);
+    }
+
+    public static void setStartPage(Context c, int v) {
+        sp(c).edit().putInt("start_page", v).apply();
+    }
+
+    /** Liste sıralaması her ekran türü için ayrı hatırlanır (mode: LIVE, VOD, SERIES, FAV, ALL). */
+    public static int sortMode(Context c, String mode) {
+        return sp(c).getInt("sort_" + mode, 0);
+    }
+
+    public static void setSortMode(Context c, String mode, int v) {
+        sp(c).edit().putInt("sort_" + mode, v).apply();
+    }
 }

@@ -29,6 +29,40 @@ public final class Ui {
         }
     }
 
+    /** Telefonda dikeyken durum/gezinme çubukları görünür kalır. */
+    public static void showSystemBars(Window w) {
+        WindowCompat.setDecorFitsSystemWindows(w, false);
+        WindowInsetsControllerCompat c = WindowCompat.getInsetsController(w, w.getDecorView());
+        c.show(WindowInsetsCompat.Type.systemBars());
+    }
+
+    /** TV'de ve yatayken tam ekran (çubuklar gizli), telefonda dikeyken çubuklar görünür. */
+    public static void applyBars(android.app.Activity a) {
+        boolean landscape = a.getResources().getConfiguration().orientation
+                == android.content.res.Configuration.ORIENTATION_LANDSCAPE;
+        if (isTv(a) || landscape) hideSystemBars(a.getWindow());
+        else showSystemBars(a.getWindow());
+    }
+
+    /** Cihaz şu an internete bağlı mı? */
+    @SuppressWarnings("deprecation")
+    public static boolean isOnline(Context c) {
+        try {
+            android.net.ConnectivityManager cm = (android.net.ConnectivityManager)
+                    c.getSystemService(Context.CONNECTIVITY_SERVICE);
+            if (cm == null) return true; // bilinmiyorsa engelleme
+            if (android.os.Build.VERSION.SDK_INT >= 23) {
+                android.net.Network n = cm.getActiveNetwork();
+                android.net.NetworkCapabilities nc = n == null ? null : cm.getNetworkCapabilities(n);
+                return nc != null && nc.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET);
+            }
+            android.net.NetworkInfo ni = cm.getActiveNetworkInfo();
+            return ni != null && ni.isConnected();
+        } catch (SecurityException e) {
+            return true;
+        }
+    }
+
     public static void hideSystemBars(Window w) {
         WindowCompat.setDecorFitsSystemWindows(w, false);
         WindowInsetsControllerCompat c = WindowCompat.getInsetsController(w, w.getDecorView());

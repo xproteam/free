@@ -85,6 +85,7 @@ public class BrowseActivity extends BaseActivity
     private Set<String> adultVod = new HashSet<>();
     private Set<String> adultSeries = new HashSet<>();
     private TextView btnSort;
+    private TextView btnCategories; // yalnızca dikey düzende var
 
     private String selectedCat = CAT_ALL;
 
@@ -189,6 +190,8 @@ public class BrowseActivity extends BaseActivity
         sidebar = findViewById(R.id.sidebar);
 
         btnSort = findViewById(R.id.btnSort);
+        sortMode = Settings.sortMode(this, mode.name());
+        if (sortMode >= (style == MediaAdapter.STYLE_POSTER ? 4 : 3)) sortMode = 0;
         if (mode == Mode.HISTORY) {
             btnSort.setText("Geçmişi temizle");
             btnSort.setOnClickListener(v -> confirmClearHistory());
@@ -197,6 +200,7 @@ public class BrowseActivity extends BaseActivity
             btnSort.setOnClickListener(v -> {
                 sortMode = (sortMode + 1) % (style == MediaAdapter.STYLE_POSTER ? 4 : 3);
                 btnSort.setText(SORT_LABELS[sortMode]);
+                Settings.setSortMode(this, mode.name(), sortMode);
                 rebuild(true);
             });
         }
@@ -234,6 +238,11 @@ public class BrowseActivity extends BaseActivity
         if (!hasSidebar()) {
             sidebar.setVisibility(View.GONE);
         }
+        btnCategories = findViewById(R.id.btnCategories); // yatay düzende yok (null)
+        if (btnCategories != null) {
+            btnCategories.setVisibility(hasCategories() ? View.VISIBLE : View.GONE);
+            btnCategories.setOnClickListener(v -> showCategoryDialog());
+        }
         if (mode == Mode.ALL) {
             etSearch.requestFocus();
             getWindow().setSoftInputMode(
@@ -270,8 +279,18 @@ public class BrowseActivity extends BaseActivity
         // İlk hesaplamayı onStart yapar (burada ayrıca yapmak işi ikiye katlıyordu)
     }
 
-    private boolean hasSidebar() {
+    private boolean hasCategories() {
         return mode == Mode.LIVE || mode == Mode.VOD || mode == Mode.SERIES;
+    }
+
+    private boolean isPortrait() {
+        return getResources().getConfiguration().orientation
+                == android.content.res.Configuration.ORIENTATION_PORTRAIT;
+    }
+
+    /** Sol kategori paneli yalnızca yatay düzende gösterilir; dikeyde «Kategoriler» düğmesi kullanılır. */
+    private boolean hasSidebar() {
+        return hasCategories() && !isPortrait();
     }
 
     @Override
@@ -372,10 +391,26 @@ public class BrowseActivity extends BaseActivity
                 adultLive, adultVod, adultSeries, repo.getAccount().cacheKey());
         try {
             filterExec.execute(() -> {
-                final Result r = compute(snap);
+                Result computed;
+                String failure = null;
+                try {
+                    computed = compute(snap);
+                } catch (Throwable t) {
+                    // Arka plan iş parçacığındaki beklenmedik hata uygulamayı kapatmasın; ekranda gösterilsin
+                    android.util.Log.e("BrowseActivity", "Liste hazırlanamadı", t);
+                    computed = new Result();
+                    failure = t instanceof OutOfMemoryError ? "bellek yetersiz"
+                            : t.getClass().getSimpleName();
+                }
+                final Result r = computed;
+                final String fail = failure;
                 handler.post(() -> {
                     if (gen != filterGen || isFinishing() || isDestroyed()) return; // daha yeni istek var
                     apply(r, snap, resetScroll);
+                    if (fail != null) {
+                        tvEmpty.setVisibility(View.VISIBLE);
+                        tvEmpty.setText("Liste hazırlanamadı (" + fail + ").\nGeri dönüp tekrar dene.");
+                    }
                 });
             });
         } catch (RuntimeException ignored) {
@@ -499,6 +534,7 @@ public class BrowseActivity extends BaseActivity
             allEntries.addAll(r.entries);
             filterSidebar();
         }
+        updateCategoryButton();
         itemsAdapter.setItems(r.items);
         if (resetScroll) rvItems.scrollToPosition(0);
         if (tvFocusPending && !r.items.isEmpty() && Ui.isTv(this)) {
@@ -529,6 +565,46 @@ public class BrowseActivity extends BaseActivity
         } else {
             tvEmpty.setVisibility(View.GONE);
         }
+    }
+
+    private void updateCategoryButton() {
+        if (btnCategories == null) return;
+        String title = "Tüm kategoriler";
+        for (CategoryAdapter.Entry e : allEntries) {
+            if (e.id.equals(selectedCat)) {
+                title = e.title;
+                break;
+            }
+        }
+        btnCategories.setText("☰  " + title + "  ▾");
+    }
+
+    /** Dikey düzende: aranabilir kategori listesi penceresi. */
+    private void showCategoryDialog() {
+        View v = getLayoutInflater().inflate(R.layout.dialog_categories, null);
+        final EditText et = v.findViewById(R.id.etDlgCatSearch);
+        RecyclerView rv = v.findViewById(R.id.rvDlgCategories);
+        final AlertDialog[] dlg = new AlertDialog[1];
+        final CategoryAdapter ad = new CategoryAdapter(id -> {
+            if (dlg[0] != null) dlg[0].dismiss();
+            onCategorySelected(id);
+        });
+        rv.setLayoutManager(new LinearLayoutManager(this));
+        rv.setAdapter(ad);
+        ad.setEntries(new ArrayList<>(allEntries), selectedCat);
+        et.addTextChangedListener(new SimpleWatcher() {
+            @Override
+            public void onTextChanged(CharSequence s, int start, int before, int count) {
+                String q = StreamItem.normalize(s.toString().trim());
+                List<CategoryAdapter.Entry> list = new ArrayList<>();
+                for (CategoryAdapter.Entry e : allEntries) {
+                    if (q.isEmpty() || StreamItem.normalize(e.title).contains(q)) list.add(e);
+                }
+                ad.setEntries(list, selectedCat);
+            }
+        });
+        dlg[0] = new AlertDialog.Builder(this).setView(v).create();
+        Ui.show(dlg[0]);
     }
 
     private void filterSidebar() {

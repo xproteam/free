@@ -8,6 +8,7 @@ public final class PlaybackQueue {
 
     private static List<StreamItem> items = new ArrayList<>();
     private static int index = 0;
+    private static int prevIndex = -1; // son kanala dönüş için bir önceki sıra
 
     private PlaybackQueue() {
     }
@@ -15,6 +16,7 @@ public final class PlaybackQueue {
     public static synchronized void set(List<StreamItem> list, int startIndex) {
         items = list == null ? new ArrayList<StreamItem>() : list;
         index = (startIndex >= 0 && startIndex < items.size()) ? startIndex : 0;
+        prevIndex = -1;
     }
 
     public static synchronized StreamItem current() {
@@ -33,7 +35,9 @@ public final class PlaybackQueue {
     /** Listede delta kadar ilerler (başa/sona sarar). Başka öğe yoksa false. */
     public static synchronized boolean move(int delta) {
         if (items.size() < 2) return false;
+        int old = index;
         index = ((index + delta) % items.size() + items.size()) % items.size();
+        if (index != old) prevIndex = old;
         return true;
     }
 
@@ -56,7 +60,21 @@ public final class PlaybackQueue {
     /** Doğrudan belirli sıraya atlar. */
     public static synchronized boolean jump(int i) {
         if (i < 0 || i >= items.size()) return false;
+        if (i != index) prevIndex = index;
         index = i;
+        return true;
+    }
+
+    public static synchronized boolean hasPrevious() {
+        return prevIndex >= 0 && prevIndex < items.size() && prevIndex != index;
+    }
+
+    /** Bir önceki kanala geçer; tekrar çağrılırsa geri döner (iki kanal arasında gidip gelme). */
+    public static synchronized boolean backToPrevious() {
+        if (!hasPrevious()) return false;
+        int old = index;
+        index = prevIndex;
+        prevIndex = old;
         return true;
     }
 }

@@ -1,4 +1,4 @@
-# Kaplan Player v6.8
+# Kaplan Player v6.9.1
 
 Android (Java, Media3/ExoPlayer) IPTV oynatıcı. Xtream Codes API ve M3U/M3U8 destekler.
 
@@ -6,6 +6,11 @@ Android (Java, Media3/ExoPlayer) IPTV oynatıcı. Xtream Codes API ve M3U/M3U8 d
 - Açılışta **«KAPLAN PLAYER» banner'ı** (markalı gradyan + logo + animasyon); bu sırada liste arka planda önbellekten hazırlanır
 - Yeni renk kimliği: koyu eflatun-siyah zemin + **amber (kaplan turuncusu)** vurgu; Canlı TV turuncu-kırmızı, Filmler mor-indigo, Diziler turkuaz
 - Yenilenmiş uygulama ikonu
+
+## Telefon ve TV (otomatik algılama)
+- **Telefon / tablet:** dikey (portre) ve yatay kullanılır; sistemin otomatik döndürme ayarına uyar. Dikeyde ana ekran, liste, film detayı, giriş ve listeler ekranları dikeye uygun düzenlenir; kategoriler «☰ Kategoriler» penceresinden seçilir; Canlı TV'de üstte mini oynatıcı görünür
+- **Android TV / Google TV:** uygulama TV'yi kendisi algılar ve hep **yatay** kalır (dikey yoktur)
+- Oynatıcı her cihazda yatay açılır
 
 ## Android TV / Google TV
 - TV başlatıcısında **afişli** (banner) giriş; kumanda ile tam gezinme: seçili öğe amber çerçeveyle belirir, TV kenar boşlukları (overscan) korunur
@@ -22,6 +27,7 @@ Android (Java, Media3/ExoPlayer) IPTV oynatıcı. Xtream Codes API ve M3U/M3U8 d
 - **Ayarlar:** yetişkin içerik kilidi (PIN), açılışta otomatik oynat, kalite sınırı, canlı yayın biçimi (TS/HLS), oynatma tamponu
 - **Film detay sayfası:** afiş, özet, oyuncu/yönetmen, yıl, süre, puan; Oynat / Devam et / Baştan / Favori / Fragman (Xtream)
 - **Yedekleme:** Ayarlar'dan listeler, favoriler, son izlenenler, kaldığın yerler ve ayarlar tek dosyaya; telefon değişince geri yüklenir
+- **Son kanala dön** (kumandada LAST tuşu / oynatıcıda düğme), **açılış sayfası** seçimi, çevrimdışı göstergesi, her ekran için sıralamayı hatırlama
 - Favoriler, devam et, kaydedilen listeyle anında açılış (önbellek)
 
 ## Derleme
