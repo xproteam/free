@@ -234,6 +234,9 @@ public final class XtreamApi {
             }
             throw new IOException(first.isEmpty() ? "Listeler alınamadı." : first);
         }
+        bundle.liveFailed = !ok[0];
+        bundle.vodFailed = !ok[1];
+        bundle.seriesFailed = !ok[2];
         List<String> failed = new ArrayList<>();
         if (!ok[0]) failed.add("Canlı TV");
         if (!ok[1]) failed.add("Filmler");

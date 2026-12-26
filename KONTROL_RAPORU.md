@@ -212,3 +212,17 @@
 - **Liste ekranı:** arka planda liste hazırlanırken oluşabilecek beklenmedik hata/bellek yetersizliği artık uygulamayı kapatmaz; ekranda «Liste hazırlanamadı (hata türü)» yazar.
 - **Bilinen durum:** v6.7'de bildirilen «Canlı TV / Filmler / Diziler'e girince çökme» için hata metni elimizde yoktu; sebebi doğrulanmadı. v6.8–6.9'da liste ekranı baştan değişti, ancak düzeldiği garanti edilemez. Çökerse rapor otomatik toplanacak.
 
+
+---
+# v6.9.2 düzeltmeleri
+- Derleme hatası: `MainActivity` içinde `AlertDialog` import'u eksikti.
+- Yapıştırılmış M3U listesi değiştirilmeden kaydedilince favoriler/geçmiş kayboluyordu.
+- Liste silinince yapıştırılmış M3U'nun önbelleği diskte kalıyordu.
+- Kısmi yükleme hatasında alınamayan bölüm boş listeyle üzerine yazılıyordu.
+- Kaynak değişince eski kaynağın kanalı önizlemede açılmaya çalışılabiliyordu.
+- Yetişkin kilidi «Son izlenenler», «Devam et» ve önizlemeyi kapsamıyordu.
+- Uygulamaya geri dönünce seçilen önizleme kanalı eskisiyle değişiyordu.
+- Geçmişten açılan dizi bölümü bitince alakasız bölüm başlayabiliyordu.
+- Xtream bölümüne eklenen favori hiçbir yerde görünmüyordu (kalp gizlendi).
+- Kumandada «Duraklat» tuşu oynatmayı başlatabiliyordu; ekran kilidinde ses tuşları çalışmıyordu.
+- M3U başlığında tırnak işareti varsa kanal adı kayboluyordu.

@@ -790,6 +790,9 @@ public class PlayerActivity extends AppCompatActivity {
         btnEpg.setVisibility(xtreamLive() ? View.VISIBLE : View.GONE);
         vodBox.setVisibility(live ? View.GONE : View.VISIBLE);
         liveBox.setVisibility(live && xtreamLive() ? View.VISIBLE : View.GONE);
+        // Xtream bölümleri favori listesinde gösterilemez (liste yalnızca dizileri içerir): kalbi gizle
+        btnFav.setVisibility(current.kind == StreamItem.Kind.SERIES && current.hasDirectUrl()
+                && account.isXtream() ? View.GONE : View.VISIBLE);
         updateFavIcon();
         updatePlayIcon();
     }
@@ -1336,7 +1339,11 @@ public class PlayerActivity extends AppCompatActivity {
             if (down && (k == KeyEvent.KEYCODE_DPAD_CENTER || k == KeyEvent.KEYCODE_ENTER)) {
                 setLocked(false);
             }
-            if (k == KeyEvent.KEYCODE_BACK) return super.dispatchKeyEvent(event); // geri: kilit uyarısı
+            // geri: kilit uyarısı; ses tuşları kilitliyken de çalışsın
+            if (k == KeyEvent.KEYCODE_BACK || k == KeyEvent.KEYCODE_VOLUME_UP
+                    || k == KeyEvent.KEYCODE_VOLUME_DOWN || k == KeyEvent.KEYCODE_VOLUME_MUTE) {
+                return super.dispatchKeyEvent(event);
+            }
             return true; // diğer tuşlar yutulur
         }
 
@@ -1353,9 +1360,18 @@ public class PlayerActivity extends AppCompatActivity {
                 zap(-1);
                 return true;
             }
-            if (k == KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE || k == KeyEvent.KEYCODE_SPACE
-                    || k == KeyEvent.KEYCODE_MEDIA_PLAY || k == KeyEvent.KEYCODE_MEDIA_PAUSE) {
+            if (k == KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE || k == KeyEvent.KEYCODE_SPACE) {
                 togglePlay();
+                return true;
+            }
+            // Ayrı «Oynat» ve «Duraklat» tuşları yalnızca kendi işini yapsın
+            if (k == KeyEvent.KEYCODE_MEDIA_PLAY) {
+                if (player != null && (!player.getPlayWhenReady()
+                        || player.getPlaybackState() == Player.STATE_ENDED)) togglePlay();
+                return true;
+            }
+            if (k == KeyEvent.KEYCODE_MEDIA_PAUSE) {
+                if (player != null) player.pause();
                 return true;
             }
             if (k >= KeyEvent.KEYCODE_0 && k <= KeyEvent.KEYCODE_9 && PlaybackQueue.size() > 1) {

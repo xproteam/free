@@ -93,6 +93,7 @@ public class BrowseActivity extends BaseActivity
     private boolean previewEnabled = false;
     private PreviewPlayer preview;
     private StreamItem previewItem;
+    private boolean returningFromPlayer = false;
     private View previewPane;
     private TextView tvPreviewTitle;
     private TextView tvPreviewCat;
@@ -426,7 +427,7 @@ public class BrowseActivity extends BaseActivity
 
         if (s.mode == Mode.HISTORY) {
             for (StreamItem it : HistoryStore.list(s.app, s.scope)) {
-                if (it.matches(q)) r.items.add(it);
+                if (it.matches(q) && !ParentalLock.hides(s.app, it)) r.items.add(it);
             }
             return r;
         }
@@ -697,7 +698,9 @@ public class BrowseActivity extends BaseActivity
         // Kuyruk: canlıda aynı türdeki görünen kanallar (kanal değiştirme), filmde yalnızca kendisi
         List<StreamItem> queue = new ArrayList<>();
         int startIndex = 0;
-        if (item.kind == StreamItem.Kind.VOD) {
+        if (item.kind == StreamItem.Kind.VOD
+                || (mode == Mode.HISTORY && item.kind == StreamItem.Kind.SERIES)) {
+            // Geçmiş sırası bölüm sırası değildir: otomatik «sonraki» alakasız/önceki bölümü açmasın
             queue.add(item);
         } else {
             boolean found = false;
@@ -716,6 +719,7 @@ public class BrowseActivity extends BaseActivity
             }
         }
         PlaybackQueue.set(queue, startIndex);
+        returningFromPlayer = true;
         startActivity(new Intent(this, PlayerActivity.class));
     }
 
@@ -770,12 +774,16 @@ public class BrowseActivity extends BaseActivity
     private void resumePreview() {
         if (!previewEnabled) return;
         StreamItem q = PlaybackQueue.current();
-        if (q != null && q.kind == StreamItem.Kind.LIVE) {
+        // Kuyruktaki kanal yalnızca ilk açılışta veya tam ekrandan dönüşte alınır;
+        // yoksa uygulamaya geri dönünce son seçtiğin önizleme eskisiyle değişirdi
+        boolean useQueue = previewItem == null || returningFromPlayer;
+        returningFromPlayer = false;
+        if (useQueue && q != null && q.kind == StreamItem.Kind.LIVE && !ParentalLock.hides(this, q)) {
             previewItem = q; // tam ekranda kanal değiştirdiysen son kanal görünür
         }
         if (previewItem == null) {
             for (StreamItem h : HistoryStore.list(this, repo.getAccount().cacheKey())) {
-                if (h.kind == StreamItem.Kind.LIVE) {
+                if (h.kind == StreamItem.Kind.LIVE && !ParentalLock.hides(this, h)) {
                     previewItem = h;
                     break;
                 }
@@ -786,6 +794,7 @@ public class BrowseActivity extends BaseActivity
             return;
         }
         updatePreviewInfo();
+        itemsAdapter.notifyDataSetChanged(); // «Önizlemede» işareti doğru kanalda olsun
         if (previewAllowedNow()) {
             startPlayer(previewItem);
         } else {

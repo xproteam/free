@@ -17,6 +17,8 @@ public class ContentBundle {
     public String accountInfo = "";
     /** Kısmi hata uyarısı (boşsa sorun yok). */
     public String warning = "";
+    /** Bu yüklemede alınamayan bölümler (önbelleğe yazılmaz). */
+    public boolean liveFailed, vodFailed, seriesFailed;
     /** Önbelleğe yazıldığı zaman (ms). 0 = ağdan yeni geldi. */
     public long savedAt = 0L;
 

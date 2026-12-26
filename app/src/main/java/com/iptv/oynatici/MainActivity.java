@@ -6,6 +6,7 @@ import android.view.View;
 import java.util.ArrayList;
 import java.util.List;
 import android.widget.ProgressBar;
+import androidx.appcompat.app.AlertDialog;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -197,7 +198,13 @@ public class MainActivity extends BaseActivity {
         if (d != resumeBundle) {
             resumeBundle = d;
             List<StreamItem> hist = HistoryStore.list(this, acc.cacheKey());
-            resumeItem = hist.isEmpty() ? null : hist.get(0);
+            resumeItem = null;
+            for (StreamItem h : hist) {
+                if (!ParentalLock.hides(this, h)) {
+                    resumeItem = h;
+                    break;
+                }
+            }
         }
         if (resumeItem == null) {
             tvResume.setVisibility(View.GONE);

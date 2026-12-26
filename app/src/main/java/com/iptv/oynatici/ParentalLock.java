@@ -72,6 +72,11 @@ public final class ParentalLock {
         return false;
     }
 
+    /** Kilit açıkken bu kayıt (geçmiş, «Devam et», önizleme) gizlenmeli mi? */
+    public static boolean hides(Context c, StreamItem item) {
+        return enabled(c) && isAdultName(item.categoryName);
+    }
+
     /** Kategori listesinden yetişkin olanların kimliklerini toplar. */
     public static Set<String> adultIds(List<CategoryOption> cats) {
         Set<String> out = new HashSet<>();
