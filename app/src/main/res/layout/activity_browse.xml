@@ -48,7 +48,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginEnd="12dp"
-            android:textColor="#A39BB0"
+            android:textColor="#9AA8C0"
             android:textSize="12sp" />
 
         <TextView
@@ -72,12 +72,12 @@
             android:background="@drawable/bg_search_field"
             android:drawableStart="@drawable/ic_search"
             android:drawablePadding="8dp"
-            android:drawableTint="#A39BB0"
+            android:drawableTint="#9AA8C0"
             android:paddingStart="10dp"
             android:paddingEnd="10dp"
             android:hint="Ara..."
             android:textColor="#FFFFFF"
-            android:textColorHint="#756D85"
+            android:textColorHint="#6B7992"
             android:textSize="13sp"
             android:inputType="text"
             android:imeOptions="actionSearch"
@@ -104,7 +104,7 @@
             android:layout_width="@dimen/sidebar_width"
             android:layout_height="match_parent"
             android:orientation="vertical"
-            android:background="#120F1A">
+            android:background="#0E1524">
 
             <EditText
                 android:id="@+id/etCatSearch"
@@ -114,12 +114,12 @@
                 android:background="@drawable/bg_search_field"
                 android:drawableStart="@drawable/ic_search"
                 android:drawablePadding="8dp"
-                android:drawableTint="#756D85"
+                android:drawableTint="#6B7992"
                 android:paddingStart="10dp"
                 android:paddingEnd="8dp"
                 android:hint="Kategorilerde ara"
                 android:textColor="#FFFFFF"
-                android:textColorHint="#756D85"
+                android:textColorHint="#6B7992"
                 android:textSize="12sp"
                 android:inputType="text"
                 android:singleLine="true" />
@@ -151,7 +151,7 @@
                 android:layout_gravity="center"
                 android:gravity="center"
                 android:padding="20dp"
-                android:textColor="#A39BB0"
+                android:textColor="#9AA8C0"
                 android:textSize="14sp"
                 android:visibility="gone" />
         </FrameLayout>
@@ -162,7 +162,7 @@
             android:layout_height="match_parent"
             android:orientation="vertical"
             android:padding="10dp"
-            android:background="#120F1A"
+            android:background="#0E1524"
             android:visibility="gone">
 
             <com.iptv.oynatici.PreviewFrame

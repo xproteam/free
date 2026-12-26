@@ -206,7 +206,8 @@ public final class BackupManager {
             }
 
             JSONObject par = root.optJSONObject("parental");
-            if (par != null) {
+            // Cihazda kilit açıksa korunur: kilitsiz bir yedek yükleyerek PIN atlatılamasın
+            if (par != null && !ParentalLock.enabled(c)) {
                 prefs(c, "iptv_parental").edit()
                         .putBoolean("on", par.optBoolean("on", false))
                         .putString("pin", par.optString("pin", ""))

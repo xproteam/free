@@ -78,7 +78,7 @@ public class BrowseActivity extends BaseActivity
     private MediaAdapter itemsAdapter;
     private CategoryAdapter categoryAdapter;
 
-    private static final String[] SORT_LABELS = {"Sırala: Varsayılan", "Sırala: A → Z", "Sırala: Z → A", "Sırala: Puan"};
+    private static final String[] SORT_LABELS = {"Sırala: Varsayılan", "Sırala: A → Z", "Sırala: Z → A", "Sırala: Puan", "Sırala: Son eklenen"};
     private int sortMode = 0;
     private boolean hideAdult;
     private Set<String> adultLive = new HashSet<>();
@@ -192,14 +192,16 @@ public class BrowseActivity extends BaseActivity
 
         btnSort = findViewById(R.id.btnSort);
         sortMode = Settings.sortMode(this, mode.name());
-        if (sortMode >= (style == MediaAdapter.STYLE_POSTER ? 4 : 3)) sortMode = 0;
+        // Film/dizi: puan sıralaması; Xtream'de ayrıca «Son eklenen»
+        final int sortCount = style != MediaAdapter.STYLE_POSTER ? 3 : (repo.getAccount().isXtream() ? 5 : 4);
+        if (sortMode >= sortCount) sortMode = 0;
         if (mode == Mode.HISTORY) {
             btnSort.setText("Geçmişi temizle");
             btnSort.setOnClickListener(v -> confirmClearHistory());
         } else {
             btnSort.setText(SORT_LABELS[sortMode]);
             btnSort.setOnClickListener(v -> {
-                sortMode = (sortMode + 1) % (style == MediaAdapter.STYLE_POSTER ? 4 : 3);
+                sortMode = (sortMode + 1) % sortCount;
                 btnSort.setText(SORT_LABELS[sortMode]);
                 Settings.setSortMode(this, mode.name(), sortMode);
                 rebuild(true);
@@ -524,6 +526,13 @@ public class BrowseActivity extends BaseActivity
                     return Float.compare(b.ratingValue, a.ratingValue);
                 }
             });
+        } else if (sortMode == 4) {
+            Collections.sort(out, new Comparator<StreamItem>() {
+                @Override
+                public int compare(StreamItem a, StreamItem b) {
+                    return Long.compare(b.added, a.added);
+                }
+            });
         }
     }
 
@@ -808,10 +817,23 @@ public class BrowseActivity extends BaseActivity
             playFullscreen(item); // veri tasarrufu: doğrudan tam ekran (eski davranış)
             return;
         }
+        StreamItem old = previewItem;
         previewItem = item;
         updatePreviewInfo();
         startPlayer(item);
-        itemsAdapter.notifyDataSetChanged(); // «Önizlemede» işareti
+        refreshRow(old); // «Önizlemede» işareti: yalnızca iki satır yeniden çizilir
+        refreshRow(item);
+    }
+
+    private void refreshRow(StreamItem item) {
+        if (item == null) return;
+        List<StreamItem> list = itemsAdapter.getItems();
+        for (int i = 0; i < list.size(); i++) {
+            if (sameStream(list.get(i), item)) {
+                itemsAdapter.notifyItemChanged(i);
+                return;
+            }
+        }
     }
 
     private void startPlayer(StreamItem item) {

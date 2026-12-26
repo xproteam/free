@@ -58,9 +58,7 @@ import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
 import java.util.Locale;
-import java.util.concurrent.TimeUnit;
 
-import okhttp3.OkHttpClient;
 
 /**
  * Oynatıcı: kendi çizgi-ikonlu kontrolleri, program rehberi (EPG) paneli, kanal/bölüm listesi,
@@ -161,22 +159,6 @@ public class PlayerActivity extends AppCompatActivity {
     private long lastEpgRequest = 0L;
 
     private final SimpleDateFormat hm = new SimpleDateFormat("HH:mm", Locale.ROOT);
-
-    /** Kanal değiştirirken bağlantı havuzu yeniden kullanılsın diye paylaşılır. */
-    private static OkHttpClient httpClient;
-
-    private static synchronized OkHttpClient client() {
-        if (httpClient == null) {
-            httpClient = new OkHttpClient.Builder()
-                    .connectTimeout(15, TimeUnit.SECONDS)
-                    .readTimeout(30, TimeUnit.SECONDS)
-                    .followRedirects(true)
-                    .followSslRedirects(true)
-                    .retryOnConnectionFailure(true)
-                    .build();
-        }
-        return httpClient;
-    }
 
     private final Handler handler = new Handler(Looper.getMainLooper());
 
@@ -339,6 +321,9 @@ public class PlayerActivity extends AppCompatActivity {
         rvPanel.setLayoutManager(new LinearLayoutManager(this));
         rvPanel.setHasFixedSize(true);
 
+        resizeModeIndex = Math.max(0, Math.min(resizeModes.length - 1, Settings.resizeMode(this)));
+        playerView.setResizeMode(resizeModes[resizeModeIndex]);
+
         setupButtons();
         setupSeekBar();
 
@@ -414,6 +399,7 @@ public class PlayerActivity extends AppCompatActivity {
         findViewById(R.id.btnAspect).setOnClickListener(v -> {
             resizeModeIndex = (resizeModeIndex + 1) % resizeModes.length;
             playerView.setResizeMode(resizeModes[resizeModeIndex]);
+            Settings.setResizeMode(this, resizeModeIndex);
             flash("En-boy: " + resizeLabels[resizeModeIndex]);
             scheduleHide();
         });
@@ -501,7 +487,7 @@ public class PlayerActivity extends AppCompatActivity {
     private void startPlayback() {
         if (player != null || current == null) return;
 
-        OkHttpDataSource.Factory httpFactory = new OkHttpDataSource.Factory(client())
+        OkHttpDataSource.Factory httpFactory = new OkHttpDataSource.Factory(HttpClients.get())
                 .setUserAgent(Http.USER_AGENT);
 
         // Yalnızca cihazın kendi (donanım) çözücüleri; yazılım çözücü yalnızca donanım yoksa devreye girer
@@ -1188,7 +1174,7 @@ public class PlayerActivity extends AppCompatActivity {
                 .setSingleChoiceItems(labels, checked, (dialog, which) -> {
                     speed = values[which];
                     if (player != null) player.setPlaybackParameters(new PlaybackParameters(speed));
-                    btnSpeed.setColorFilter(speed == 1f ? 0xFFFFFFFF : 0xFFFF9F1C);
+                    btnSpeed.setColorFilter(speed == 1f ? 0xFFFFFFFF : 0xFFFFA62B);
                     flash("Hız: " + labels[which].split(" ")[0]);
                     dialog.dismiss();
                 })
@@ -1213,7 +1199,7 @@ public class PlayerActivity extends AppCompatActivity {
                     } else {
                         flash("Uyku zamanlayıcı kapatıldı");
                     }
-                    btnSleep.setColorFilter(sleepMinutes > 0 ? 0xFFFF9F1C : 0xFFFFFFFF);
+                    btnSleep.setColorFilter(sleepMinutes > 0 ? 0xFFFFA62B : 0xFFFFFFFF);
                     dialog.dismiss();
                 })
                 .create();

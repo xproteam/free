@@ -344,7 +344,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="4dp"
                     android:text="Favoriler"
-                    android:textColor="#F4EFE8"
+                    android:textColor="#F1F5FB"
                     android:textSize="12sp" />
             </LinearLayout>
 
@@ -372,7 +372,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="4dp"
                     android:text="Ayarlar"
-                    android:textColor="#F4EFE8"
+                    android:textColor="#F1F5FB"
                     android:textSize="12sp" />
             </LinearLayout>
 
@@ -400,7 +400,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="4dp"
                     android:text="Listeler"
-                    android:textColor="#F4EFE8"
+                    android:textColor="#F1F5FB"
                     android:textSize="12sp" />
             </LinearLayout>
     </LinearLayout>

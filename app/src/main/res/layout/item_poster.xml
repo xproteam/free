@@ -7,8 +7,8 @@
     android:clickable="true"
     android:focusable="true"
     android:foreground="@drawable/fg_focusable"
-    app:cardBackgroundColor="#13101B"
-    app:cardCornerRadius="12dp"
+    app:cardBackgroundColor="#0F1626"
+    app:cardCornerRadius="16dp"
     app:cardElevation="0dp">
 
     <FrameLayout

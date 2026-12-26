@@ -55,12 +55,12 @@
         android:background="@drawable/bg_search_field"
         android:drawableStart="@drawable/ic_search"
         android:drawablePadding="8dp"
-        android:drawableTint="#A39BB0"
+        android:drawableTint="#9AA8C0"
         android:paddingStart="12dp"
         android:paddingEnd="12dp"
         android:hint="Ara..."
         android:textColor="#FFFFFF"
-        android:textColorHint="#756D85"
+        android:textColorHint="#6B7992"
         android:textSize="14sp"
         android:inputType="text"
         android:imeOptions="actionSearch"
@@ -124,7 +124,7 @@
         android:layout_height="wrap_content"
         android:orientation="horizontal"
         android:padding="10dp"
-        android:background="#120F1A"
+        android:background="#0E1524"
         android:visibility="gone">
 
         <com.iptv.oynatici.PreviewFrame

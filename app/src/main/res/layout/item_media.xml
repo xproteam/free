@@ -9,7 +9,7 @@
     android:layout_marginBottom="5dp"
     android:clickable="true"
     android:focusable="true"
-    app:cardBackgroundColor="#16141F"
+    app:cardBackgroundColor="#131A28"
     app:cardCornerRadius="15dp"
     app:cardElevation="3dp"
     android:foreground="@drawable/fg_focusable">
@@ -25,7 +25,7 @@
             android:id="@+id/accentBar"
             android:layout_width="4dp"
             android:layout_height="56dp"
-            android:background="#FF9F1C"
+            android:background="#FFA62B"
             android:layout_marginEnd="10dp" />
 
         <ImageView
@@ -48,7 +48,7 @@
                 android:id="@+id/tvTitle"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:textColor="#F4EFE8"
+                android:textColor="#F1F5FB"
                 android:textSize="15sp"
                 android:textStyle="bold"
                 android:maxLines="1"
@@ -59,7 +59,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="4dp"
-                android:textColor="#A39BB0"
+                android:textColor="#9AA8C0"
                 android:textSize="12sp"
                 android:maxLines="1"
                 android:ellipsize="end" />
@@ -76,7 +76,7 @@
             android:paddingTop="5dp"
             android:paddingBottom="5dp"
             android:text="CANLI"
-            android:textColor="#FF9F1C"
+            android:textColor="#FFA62B"
             android:textSize="10sp"
             android:textStyle="bold" />
 
@@ -86,7 +86,7 @@
             android:layout_height="44dp"
             android:gravity="center"
             android:text="☆"
-            android:textColor="#756D85"
+            android:textColor="#6B7992"
             android:textSize="22sp"
             android:clickable="true"
             android:focusable="true"

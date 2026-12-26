@@ -230,3 +230,10 @@
 ---
 # v6.9.3
 - Liste ekranı açılırken çökme (Xiaomi, Android 16): `fg_focusable.xml` içindeki `?attr` kaldırıldı.
+
+---
+# v7.0.0
+- Görünüm: gece mavisi renk teması, daha yuvarlak köşeler.
+- Yeni: film/dizide «Son eklenen» sıralaması (Xtream), en-boy oranının hatırlanması, abonelik bitiş uyarısı, çıkmak için iki kez geri.
+- Performans: önizlemede yalnızca ilgili satırlar çizilir; oynatıcılar tek bağlantı havuzunu paylaşır.
+- Düzeltme: kilitsiz yedek yükleyerek yetişkin kilidi kapatılamaz.

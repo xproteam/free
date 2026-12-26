@@ -102,7 +102,7 @@ public class MediaAdapter extends RecyclerView.Adapter<MediaAdapter.MediaViewHol
             boolean row = style == STYLE_ROW;
             holder.tvFav.setText(fav ? "♥" : (row ? "☆" : "♡"));
             holder.tvFav.setTextColor(fav ? (row ? 0xFFD9B44A : 0xFFE0687A)
-                    : (row ? 0xFF8B8399 : 0xFFFFFFFF));
+                    : (row ? 0xFF7F8DA6 : 0xFFFFFFFF));
         }
 
         holder.itemView.setOnClickListener(v -> {

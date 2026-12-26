@@ -2,7 +2,7 @@
 <selector xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:state_focused="true">
         <shape android:shape="oval">
-            <solid android:color="#E6FF9F1C" />
+            <solid android:color="#E6FFA62B" />
             <stroke android:width="3dp" android:color="#FFFFFF" />
         </shape>
     </item>
@@ -10,6 +10,6 @@
         <shape android:shape="oval"><solid android:color="#CCC77A0F" /></shape>
     </item>
     <item>
-        <shape android:shape="oval"><solid android:color="#B3FF9F1C" /></shape>
+        <shape android:shape="oval"><solid android:color="#B3FFA62B" /></shape>
     </item>
 </selector>

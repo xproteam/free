@@ -7,8 +7,8 @@
     android:clickable="true"
     android:focusable="true"
     android:foreground="@drawable/fg_focusable"
-    app:cardBackgroundColor="#1B1726"
-    app:cardCornerRadius="12dp"
+    app:cardBackgroundColor="#162033"
+    app:cardCornerRadius="16dp"
     app:cardElevation="0dp">
 
     <LinearLayout
@@ -19,7 +19,7 @@
         <FrameLayout
             android:layout_width="match_parent"
             android:layout_height="84dp"
-            android:background="#0F0D15">
+            android:background="#0B111D">
 
             <ImageView
                 android:id="@+id/ivLogo"
@@ -52,7 +52,7 @@
             android:ellipsize="end"
             android:gravity="center"
             android:padding="6dp"
-            android:textColor="#F4EFE8"
+            android:textColor="#F1F5FB"
             android:textSize="11sp" />
     </LinearLayout>
 </androidx.cardview.widget.CardView>

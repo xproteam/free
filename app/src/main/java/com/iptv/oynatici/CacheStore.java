@@ -20,7 +20,7 @@ import java.util.zip.GZIPOutputStream;
 public final class CacheStore {
 
     private static final int MAGIC = 0x49505456; // "IPTV"
-    private static final int VERSION = 1;
+    private static final int VERSION = 2; // 2: eklenme zamanı
     private static final int MAX_FIELD = 20_000;
 
     private CacheStore() {
@@ -66,9 +66,9 @@ public final class CacheStore {
         if (!f.exists()) return null;
         try (DataInputStream in = new DataInputStream(new BufferedInputStream(
                 new GZIPInputStream(new FileInputStream(f)), 64 * 1024))) {
-            if (in.readInt() != MAGIC || in.readInt() != VERSION) {
-                return null;
-            }
+            if (in.readInt() != MAGIC) return null;
+            int version = in.readInt(); // 1: eski kayıt, güncellemeden sonra da çevrimdışı açılabilsin
+            if (version < 1 || version > VERSION) return null;
             ContentBundle b = new ContentBundle();
             b.savedAt = in.readLong();
             b.accountInfo = in.readUTF();
@@ -76,9 +76,9 @@ public final class CacheStore {
             readCats(in, b.liveCategories);
             readCats(in, b.vodCategories);
             readCats(in, b.seriesCategories);
-            readItems(in, StreamItem.Kind.LIVE, b.liveItems);
-            readItems(in, StreamItem.Kind.VOD, b.vodItems);
-            readItems(in, StreamItem.Kind.SERIES, b.seriesItems);
+            readItems(in, StreamItem.Kind.LIVE, b.liveItems, version);
+            readItems(in, StreamItem.Kind.VOD, b.vodItems, version);
+            readItems(in, StreamItem.Kind.SERIES, b.seriesItems, version);
             return b;
         } catch (IOException | RuntimeException e) {
             //noinspection ResultOfMethodCallIgnored
@@ -127,11 +127,12 @@ public final class CacheStore {
             writeStr(out, it.ext);
             writeStr(out, it.rating);
             writeStr(out, it.directUrl);
+            out.writeLong(it.added);
         }
     }
 
-    private static void readItems(DataInputStream in, StreamItem.Kind kind, List<StreamItem> out)
-            throws IOException {
+    private static void readItems(DataInputStream in, StreamItem.Kind kind, List<StreamItem> out,
+                                  int version) throws IOException {
         int n = in.readInt();
         // Kategori adı/kimliği, uzantı ve puan binlerce öğede tekrar eder: tek örnekte paylaşılır
         // (220 bin öğede onlarca MB bellek tasarrufu).
@@ -145,7 +146,9 @@ public final class CacheStore {
             String ext = share(pool, in.readUTF());
             String rating = share(pool, in.readUTF());
             String direct = in.readUTF();
-            out.add(new StreamItem(kind, id, name, catId, catName, icon, ext, rating, direct));
+            StreamItem item = new StreamItem(kind, id, name, catId, catName, icon, ext, rating, direct);
+            if (version >= 2) item.added = in.readLong();
+            out.add(item);
         }
     }
 

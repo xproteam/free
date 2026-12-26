@@ -84,6 +84,15 @@ public final class Settings {
         sp(c).edit().putBoolean("preview_mobile", v).apply();
     }
 
+    /** Oynatıcıda en son seçilen en-boy oranı. */
+    public static int resizeMode(Context c) {
+        return sp(c).getInt("resize_mode", 0);
+    }
+
+    public static void setResizeMode(Context c, int v) {
+        sp(c).edit().putInt("resize_mode", v).apply();
+    }
+
     // ---- Açılış sayfası ve sıralama
 
     /** Uygulama açılınca otomatik gidilecek sayfa: 0 Ana ekran, 1 Canlı TV, 2 Filmler, 3 Diziler, 4 Favoriler, 5 Son izlenenler. */

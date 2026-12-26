@@ -365,6 +365,7 @@ public final class XtreamApi {
         }
         String streamId = "", seriesId = "", name = "", title = "", icon = "", cover = "";
         String catId = "", ext = "", rating = "", rating5 = "";
+        String added = "", modified = "";
 
         reader.beginObject();
         while (reader.hasNext()) {
@@ -384,6 +385,8 @@ public final class XtreamApi {
                 case "container_extension": ext = readScalar(reader); break;
                 case "rating": rating = readScalar(reader); break;
                 case "rating_5based": rating5 = readScalar(reader); break;
+                case "added": added = readScalar(reader); break;
+                case "last_modified": modified = readScalar(reader); break;
                 default: reader.skipValue(); break;
             }
         }
@@ -399,10 +402,12 @@ public final class XtreamApi {
         String catTitle = catMap.containsKey(catId) ? catMap.get(catId)
                 : (catId.isEmpty() ? "Genel" : "Grup " + catId);
 
-        return new StreamItem(kind, id,
+        StreamItem item = new StreamItem(kind, id,
                 finalName.isEmpty() ? ("İçerik #" + id) : finalName,
                 CacheStore.share(pool, catId), catTitle, finalIcon,
                 CacheStore.share(pool, ext), CacheStore.share(pool, finalRating), "");
+        item.added = parseLongSafe((!modified.isEmpty() ? modified : added).trim());
+        return item;
     }
 
     // ------------------------------------------------------------------ M3U
