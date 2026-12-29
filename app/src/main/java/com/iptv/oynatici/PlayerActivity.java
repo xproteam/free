@@ -125,6 +125,11 @@ public class PlayerActivity extends AppCompatActivity {
 
     // ---- durum
     private ExoPlayer player;
+    private AlertDialog pinDialog;
+    private final Runnable hideZap = () -> {
+        View b = findViewById(R.id.zapBanner);
+        if (b != null) b.setVisibility(View.GONE);
+    };
     static boolean pipActive = false;       // küçük pencere açıkken liste ikinci yayın başlatmasın
     private boolean returnToPreview = false; // önizlemeden açıldı: dönüşte oynatıcı iade edilir
     private boolean adopting = false;        // önizlemeden devralınan yayın yeniden başlatılmaz
@@ -529,6 +534,10 @@ public class PlayerActivity extends AppCompatActivity {
     protected void onDestroy() {
         super.onDestroy();
         handler.removeCallbacksAndMessages(null);
+        if (pinDialog != null) {
+            pinDialog.setOnDismissListener(null);
+            pinDialog.dismiss();
+        }
         if (inPip) pipActive = false;
         if (playerView != null) playerView.setPlayer(null);
     }
@@ -696,6 +705,25 @@ public class PlayerActivity extends AppCompatActivity {
             return;
         }
 
+        if (pinDialog != null) {
+            pinDialog.setOnDismissListener(null);
+            pinDialog.dismiss();
+            pinDialog = null;
+        }
+        if (LockStore.blocked(this, current)) {
+            // Kanal değiştirme, liste, rakamla geçiş ve «Devam et» hep buradan geçer
+            handler.removeCallbacks(retryRunnable);
+            player.stop();
+            player.clearMediaItems();
+            refreshTitle();
+            final StreamItem wanted = current;
+            pinDialog = LockStore.ask(this, () -> {
+                LockStore.unlock(wanted);
+                loadCurrent();
+            }, this::finish);
+            return;
+        }
+
         heavyDropEvents = 0;
         dropWarned = false;
         qualityTag = "";
@@ -713,6 +741,7 @@ public class PlayerActivity extends AppCompatActivity {
         else if (casting()) castCurrent();
         else playVariant(true);
         startEpgIfNeeded();
+        if (isLive() && !controlsVisible && !inPip) showZapBanner();
         if (panelMode == PANEL_EPG) fillEpgPanel();
     }
 
@@ -957,7 +986,19 @@ public class PlayerActivity extends AppCompatActivity {
         else showControls();
     }
 
+    private void showZapBanner() {
+        ((TextView) findViewById(R.id.zapTitle))
+                .setText((PlaybackQueue.index() + 1) + "   " + current.name);
+        ImageView logo = findViewById(R.id.zapLogo);
+        Glide.with(this).load(current.icon).into(logo);
+        findViewById(R.id.zapBanner).setVisibility(View.VISIBLE);
+        handler.removeCallbacks(hideZap);
+        handler.postDelayed(hideZap, 4000L);
+    }
+
     private void showControls() {
+        handler.removeCallbacks(hideZap);
+        hideZap.run();
         if (locked) return;
         controlsVisible = true;
         controlsLayer.setAlpha(0f);
@@ -1147,6 +1188,8 @@ public class PlayerActivity extends AppCompatActivity {
             tvEpgNow.setText("Program bilgisi yok");
             tvEpgTime.setText("");
         }
+        ((TextView) findViewById(R.id.zapEpg)).setText(
+                tvEpg.getVisibility() == View.VISIBLE ? tvEpg.getText() : "");
         tvEpgNext.setText(nxt != null
                 ? "Sonra  " + hm.format(new Date(nxt.start * 1000L)) + "  " + nxt.title : "");
         epgProgress.setProgress(cur != null ? cur.progress(now) : 0);
@@ -1576,6 +1619,8 @@ public class PlayerActivity extends AppCompatActivity {
             public boolean onScroll(MotionEvent e1, MotionEvent e2, float dx, float dy) {
                 if (locked || e1 == null || panelMode != PANEL_NONE) return false;
                 if (Math.abs(dy) < Math.abs(dx)) return false;
+                // Orta şerit «aşağı çekip küçültme» için ayrıldı
+                if (returnToPreview && isLive() && inMiddle(e1.getX())) return true;
                 float h = Math.max(1f, playerRoot.getHeight());
                 if (e1.getX() < playerRoot.getWidth() / 2f) {
                     adjustBrightness(dy / (h * 0.8f));
@@ -1584,11 +1629,33 @@ public class PlayerActivity extends AppCompatActivity {
                 }
                 return true;
             }
+
+            @Override
+            public boolean onFling(MotionEvent e1, MotionEvent e2, float vx, float vy) {
+                if (locked || e1 == null || panelMode != PANEL_NONE || !isLive()) return false;
+                float dx = e2.getX() - e1.getX();
+                float dy = e2.getY() - e1.getY();
+                float min = 80f * getResources().getDisplayMetrics().density;
+                if (Math.abs(dx) > min && Math.abs(dx) > 1.5f * Math.abs(dy)) {
+                    zap(dx < 0 ? 1 : -1); // sola kaydır = sonraki kanal
+                    return true;
+                }
+                if (returnToPreview && dy > min && dy > 1.5f * Math.abs(dx) && inMiddle(e1.getX())) {
+                    finish(); // yayın kesilmeden önizlemeli görünüme döner
+                    return true;
+                }
+                return false;
+            }
         });
         playerRoot.setOnTouchListener((v, e) -> {
             gd.onTouchEvent(e);
             return true;
         });
+    }
+
+    private boolean inMiddle(float x) {
+        float w = playerRoot.getWidth();
+        return x > w * 0.33f && x < w * 0.67f;
     }
 
     private void adjustBrightness(float delta) {

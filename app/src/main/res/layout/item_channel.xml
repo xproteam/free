@@ -6,8 +6,9 @@
     android:layout_margin="3dp"
     android:clickable="true"
     android:focusable="true"
+    android:stateListAnimator="@animator/focus_zoom"
     android:foreground="@drawable/fg_focusable"
-    app:cardBackgroundColor="#162033"
+    app:cardBackgroundColor="@color/dk_162033"
     app:cardCornerRadius="16dp"
     app:cardElevation="0dp">
 
@@ -19,7 +20,7 @@
         <FrameLayout
             android:layout_width="match_parent"
             android:layout_height="84dp"
-            android:background="#0B111D">
+            android:background="@color/dk_0b111d">
 
             <ImageView
                 android:id="@+id/ivLogo"

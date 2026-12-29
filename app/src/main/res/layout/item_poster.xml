@@ -6,8 +6,9 @@
     android:layout_margin="3dp"
     android:clickable="true"
     android:focusable="true"
+    android:stateListAnimator="@animator/focus_zoom"
     android:foreground="@drawable/fg_focusable"
-    app:cardBackgroundColor="#0F1626"
+    app:cardBackgroundColor="@color/dk_0f1626"
     app:cardCornerRadius="16dp"
     app:cardElevation="0dp">
 

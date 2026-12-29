@@ -20,7 +20,7 @@
             android:minWidth="0dp"
             android:text="Geri"
             android:textSize="12sp"
-            android:backgroundTint="#1A2336"
+            android:backgroundTint="@color/dk_1a2336"
             android:textColor="#DEE6F5" />
 
         <TextView
@@ -52,7 +52,7 @@
         android:layout_width="match_parent"
         android:layout_height="46dp"
         android:background="@drawable/bg_input"
-        android:popupBackground="#131A28"
+        android:popupBackground="@color/dk_131a28"
         android:visibility="gone" />
 
     <TextView

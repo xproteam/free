@@ -2,6 +2,9 @@ package com.iptv.oynatici;
 
 import android.content.Intent;
 import android.os.Bundle;
+import com.bumptech.glide.Glide;
+import android.widget.ImageView;
+import android.view.ViewGroup;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.View;
@@ -54,6 +57,21 @@ public class EpisodesActivity extends BaseActivity implements MediaAdapter.Liste
                 }
             };
 
+    /** Dizinin afişi sayfanın arkasında soluk olarak görünür. */
+    private void showBackdrop(String url) {
+        if (url == null || url.trim().isEmpty()) return;
+        ViewGroup content = findViewById(android.R.id.content);
+        View page = content.getChildAt(0);
+        ImageView back = new ImageView(this);
+        back.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        back.setAlpha(0.22f);
+        content.setBackgroundResource(R.drawable.bg_login);
+        page.setBackground(null);
+        content.addView(back, 0, new ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        Glide.with(this).load(url.trim()).into(back);
+    }
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -71,6 +89,7 @@ public class EpisodesActivity extends BaseActivity implements MediaAdapter.Liste
         final String name = getIntent().getStringExtra(EXTRA_NAME);
         final String icon = getIntent().getStringExtra(EXTRA_ICON);
         tvTitle.setText(name == null ? "Dizi" : name);
+        showBackdrop(icon);
         btnBack.setOnClickListener(v -> finish());
 
         recycler.setLayoutManager(new LinearLayoutManager(this));

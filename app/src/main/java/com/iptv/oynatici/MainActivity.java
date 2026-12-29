@@ -116,6 +116,7 @@ public class MainActivity extends BaseActivity {
     @Override
     protected void onStart() {
         super.onStart();
+        LockStore.lockAll(); // ana ekrana dönünce açılan kilitler kapanır
         resumeBundle = null; // oynatıcıdan dönünce «Devam et» yeniden hesaplansın
         repo.addListener(repoListener);
         updateUi();

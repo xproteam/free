@@ -23,4 +23,27 @@
     <color name="accent_soft_a14">#14A8620F</color>
     <color name="accent_soft_a40">#40A8620F</color>
     <color name="on_accent">#1A1206</color>
+    <color name="dk_070a12">#070A12</color>
+    <color name="dk_090d16">#090D16</color>
+    <color name="dk_0a0f1a">#0A0F1A</color>
+    <color name="dk_0b111d">#0B111D</color>
+    <color name="dk_0c1220">#0C1220</color>
+    <color name="dk_0d1423">#0D1423</color>
+    <color name="dk_0e1524">#0E1524</color>
+    <color name="dk_0f1626">#0F1626</color>
+    <color name="dk_101829">#101829</color>
+    <color name="dk_101a2e">#101A2E</color>
+    <color name="dk_111a2b">#111A2B</color>
+    <color name="dk_121a2a">#121A2A</color>
+    <color name="dk_131a28">#131A28</color>
+    <color name="dk_141e33">#141E33</color>
+    <color name="dk_162033">#162033</color>
+    <color name="dk_1a2336">#1A2336</color>
+    <color name="dk_88090d16">#88090D16</color>
+    <color name="dk_99090d16">#99090D16</color>
+    <color name="dk_b31a2336">#B31A2336</color>
+    <color name="dk_cc090d16">#CC090D16</color>
+    <color name="dk_e6090d16">#E6090D16</color>
+    <color name="dk_f2090d16">#F2090D16</color>
+    <color name="dk_f20e1524">#F20E1524</color>
 </resources>

@@ -5,6 +5,7 @@
     android:orientation="vertical"
     android:clickable="true"
     android:focusable="true"
+    android:stateListAnimator="@animator/focus_zoom"
     android:foreground="@drawable/fg_focusable">
 
     <LinearLayout

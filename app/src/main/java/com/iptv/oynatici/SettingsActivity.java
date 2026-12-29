@@ -131,13 +131,13 @@ public class SettingsActivity extends BaseActivity {
             recreate();
         });
 
-        final String[] sizes = {"Küçük", "Orta", "Büyük"};
+        final String[] cardNames = {"Küçük", "Orta", "Büyük"};
         final android.widget.TextView tvSize = findViewById(R.id.tvPreviewSizeVal);
-        tvSize.setText(sizes[Settings.previewSize(this)]);
+        tvSize.setText(cardNames[Settings.previewSize(this)]);
         findViewById(R.id.rowPreviewSize).setOnClickListener(v -> {
-            int next = (Settings.previewSize(this) + 1) % sizes.length;
+            int next = (Settings.previewSize(this) + 1) % cardNames.length;
             Settings.setPreviewSize(this, next);
-            tvSize.setText(sizes[next]);
+            tvSize.setText(cardNames[next]);
         });
 
         ((android.widget.TextView) findViewById(R.id.tvTextSizeVal))
@@ -153,6 +153,22 @@ public class SettingsActivity extends BaseActivity {
             Settings.setSeekStep(this, (Settings.seekStep(this) + 1) % Settings.SEEK_SECONDS.length);
             tvSeek.setText(Settings.SEEK_SECONDS[Settings.seekStep(this)] + " sn");
         });
+
+        final android.widget.TextView tvCard = findViewById(R.id.tvCardSizeVal);
+        tvCard.setText(cardNames[Settings.cardSize(this)]);
+        findViewById(R.id.rowCardSize).setOnClickListener(v -> {
+            Settings.setCardSize(this, (Settings.cardSize(this) + 1) % cardNames.length);
+            tvCard.setText(cardNames[Settings.cardSize(this)]);
+        });
+        ((android.widget.TextView) findViewById(R.id.tvBlackVal))
+                .setText(Settings.blackTheme(this) ? "Açık" : "Kapalı");
+        findViewById(R.id.rowBlack).setOnClickListener(v -> {
+            Settings.setBlackTheme(this, !Settings.blackTheme(this));
+            recreate();
+        });
+
+        ((android.widget.TextView) findViewById(R.id.tvUpdateVal)).setText(Updater.version(this));
+        findViewById(R.id.rowUpdate).setOnClickListener(v -> Updater.check(this));
 
         findViewById(R.id.btnBack).setOnClickListener(v -> finish());
         findViewById(R.id.rowLimit).setOnClickListener(v -> {

@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Tema rengi: ThemeColor sınıfı mcc=912 (tam siyah) ile seçer -->
+<resources>
+    <color name="accent">#3DD68C</color>
+    <color name="accent_a00">#003DD68C</color>
+    <color name="accent_a26">#263DD68C</color>
+    <color name="accent_a38">#383DD68C</color>
+    <color name="accent_ab3">#B33DD68C</color>
+    <color name="accent_ae6">#E63DD68C</color>
+    <color name="accent_dark">#27A86B</color>
+    <color name="accent_dark_acc">#CC27A86B</color>
+    <color name="accent_deep">#20875A</color>
+    <color name="accent_rating_ae6">#E61C8F58</color>
+    <color name="accent_soft">#1D8A56</color>
+    <color name="accent_soft_a14">#141D8A56</color>
+    <color name="accent_soft_a40">#401D8A56</color>
+    <color name="on_accent">#04160D</color>
+    <color name="dk_070a12">#000000</color>
+    <color name="dk_090d16">#000000</color>
+    <color name="dk_0a0f1a">#000000</color>
+    <color name="dk_0b111d">#000000</color>
+    <color name="dk_0c1220">#000000</color>
+    <color name="dk_0d1423">#000000</color>
+    <color name="dk_0e1524">#000000</color>
+    <color name="dk_0f1626">#0A0A0C</color>
+    <color name="dk_101829">#000000</color>
+    <color name="dk_101a2e">#000000</color>
+    <color name="dk_111a2b">#0A0A0C</color>
+    <color name="dk_121a2a">#0A0A0C</color>
+    <color name="dk_131a28">#0A0A0C</color>
+    <color name="dk_141e33">#0A0A0C</color>
+    <color name="dk_162033">#141417</color>
+    <color name="dk_1a2336">#141417</color>
+    <color name="dk_88090d16">#88000000</color>
+    <color name="dk_99090d16">#99000000</color>
+    <color name="dk_b31a2336">#B3141417</color>
+    <color name="dk_cc090d16">#CC000000</color>
+    <color name="dk_e6090d16">#E6000000</color>
+    <color name="dk_f2090d16">#F2000000</color>
+    <color name="dk_f20e1524">#F2000000</color>
+    <color name="bg_deep">#000000</color>
+    <color name="surface">#0A0A0C</color>
+    <color name="surface_hi">#17171B</color>
+    <color name="stroke">#26262C</color>
+    <color name="splash_bg">#000000</color>
+</resources>

@@ -222,6 +222,7 @@ public class BrowseActivity extends BaseActivity
         btnBack.setOnClickListener(v -> finish());
 
         itemsAdapter = new MediaAdapter(repo.getFavorites(), this, style);
+        itemsAdapter.setShowNumbers(mode == Mode.LIVE);
         rvItems.setHasFixedSize(true);
         rvItems.setItemViewCacheSize(style == MediaAdapter.STYLE_ROW ? 12 : 24);
         if (style == MediaAdapter.STYLE_ROW) {
@@ -245,6 +246,7 @@ public class BrowseActivity extends BaseActivity
         });
         setupPreview();
         setupBackHandling();
+        setupBottomNav();
         itemsAdapter.setLongPressListener(this::showItemMenu);
         findViewById(R.id.btnVoice).setOnClickListener(v -> startVoiceSearch());
         getWindow().getDecorView().getViewTreeObserver().addOnGlobalFocusChangeListener((old, now) -> {
@@ -257,6 +259,7 @@ public class BrowseActivity extends BaseActivity
         });
 
         categoryAdapter = new CategoryAdapter(this);
+        categoryAdapter.setLongPressListener(this::onCategoryLongPress);
         rvCategories.setLayoutManager(new LinearLayoutManager(this));
         rvCategories.setAdapter(categoryAdapter);
         if (!hasSidebar()) {
@@ -383,10 +386,11 @@ public class BrowseActivity extends BaseActivity
         float widthDp = dm.widthPixels / dm.density;
         float sidebarDp = hasSidebar() ? getResources().getDimension(R.dimen.sidebar_width) / dm.density : 0f;
         float available = widthDp - sidebarDp - 16f;
-        float cell = style == MediaAdapter.STYLE_CHANNEL ? 128f : 112f;
+        float cell = (style == MediaAdapter.STYLE_CHANNEL ? 128f : 112f)
+                * new float[]{0.8f, 1f, 1.35f}[Settings.cardSize(this)];
         int span = (int) (available / cell);
         if (span < 2) span = 2;
-        if (span > 8) span = 8;
+        if (span > 10) span = 10;
         return span;
     }
 
@@ -570,6 +574,7 @@ public class BrowseActivity extends BaseActivity
         if (r.entries != null) {
             allEntries.clear();
             allEntries.addAll(r.entries);
+            buildChips();
             filterSidebar();
         }
         updateCategoryButton();
@@ -661,6 +666,69 @@ public class BrowseActivity extends BaseActivity
         Ui.show(dlg[0]);
     }
 
+    private String chipKey = "";
+
+    /** Dikey ekranda kategoriler yana kayan düğmeler olarak da görünür. */
+    private void buildChips() {
+        LinearLayout row = findViewById(R.id.chipRow);
+        if (row == null || !hasCategories()) return;
+        StringBuilder key = new StringBuilder(selectedCat);
+        for (CategoryAdapter.Entry e : allEntries) key.append('|').append(e.id);
+        if (key.toString().equals(chipKey)) return;
+        chipKey = key.toString();
+        row.removeAllViews();
+        float d = getResources().getDisplayMetrics().density;
+        TextView selected = null;
+        for (CategoryAdapter.Entry e : allEntries) {
+            final String id = e.id;
+            boolean on = id.equals(selectedCat);
+            TextView chip = new TextView(this);
+            chip.setText(e.title);
+            chip.setSingleLine(true);
+            chip.setTextSize(13f);
+            chip.setTextColor(getResources().getColor(on ? R.color.on_accent : R.color.text_primary));
+            chip.setBackgroundResource(R.drawable.bg_button_soft);
+            if (on) {
+                chip.getBackground().mutate().setColorFilter(getResources().getColor(R.color.accent),
+                        android.graphics.PorterDuff.Mode.SRC_IN);
+                selected = chip;
+            }
+            chip.setPadding((int) (14 * d), (int) (8 * d), (int) (14 * d), (int) (8 * d));
+            chip.setOnClickListener(v -> onCategorySelected(id));
+            chip.setOnLongClickListener(v -> onCategoryLongPress(id));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            lp.setMarginEnd((int) (8 * d));
+            row.addView(chip, lp);
+        }
+        findViewById(R.id.chipScroll).setVisibility(View.VISIBLE);
+        final View target = selected;
+        if (target != null) {
+            final View scroll = findViewById(R.id.chipScroll);
+            scroll.post(() -> scroll.scrollTo(Math.max(0, target.getLeft() - (int) (40 * d)), 0));
+        }
+    }
+
+    private void setupBottomNav() {
+        int[] ids = {R.id.navLive, R.id.navMovies, R.id.navSeries, R.id.navFav};
+        String[] modes = {MODE_LIVE, MODE_VOD, MODE_SERIES, MODE_FAV};
+        Mode[] values = {Mode.LIVE, Mode.VOD, Mode.SERIES, Mode.FAV};
+        for (int i = 0; i < ids.length; i++) {
+            TextView tab = findViewById(ids[i]);
+            if (tab == null) return; // yatay düzende alt menü yok
+            if (mode == values[i]) {
+                tab.setTextColor(getResources().getColor(R.color.accent));
+                continue;
+            }
+            final String target = modes[i];
+            tab.setOnClickListener(v -> {
+                startActivity(new Intent(this, BrowseActivity.class).putExtra(EXTRA_MODE, target));
+                finish();
+                overridePendingTransition(0, 0);
+            });
+        }
+    }
+
     private void filterSidebar() {
         String q = StreamItem.normalize(etCatSearch.getText().toString().trim());
         if (q.isEmpty()) {
@@ -699,6 +767,14 @@ public class BrowseActivity extends BaseActivity
 
     @Override
     public void onItemClick(StreamItem item) {
+        if (LockStore.blocked(this, item)) {
+            LockStore.ask(this, () -> {
+                LockStore.unlock(item);
+                itemsAdapter.notifyDataSetChanged();
+                onItemClick(item);
+            }, null);
+            return;
+        }
         Account account = repo.getAccount();
         if (item.isSeriesContainer()) {
             if (!account.isXtream() && !item.id.startsWith(SeriesGrouper.ID_PREFIX)) {
@@ -918,7 +994,7 @@ public class BrowseActivity extends BaseActivity
         if (back) showInList(previewItem);
         // Tam ekrandan dönen çalan yayın, mobil veri kısıtına takılmadan küçük ekranda sürer
         boolean sleeping = PreviewHandoff.consumeStop();
-        if (sleeping || PlayerActivity.pipActive) {
+        if (sleeping || PlayerActivity.pipActive || LockStore.blocked(this, previewItem)) {
             PreviewHandoff.clear();
             tvPreviewHint.setText("Önizleme durdu. Devam için bir kanal seç.");
             tvPreviewHint.setVisibility(View.VISIBLE);
@@ -1140,15 +1216,58 @@ public class BrowseActivity extends BaseActivity
             labels.add("↑  Yukarı taşı");
             labels.add("↓  Aşağı taşı");
         }
+        final boolean lockedItem = LockStore.has(this, LockStore.itemKey(item));
+        labels.add(lockedItem ? "🔓  Kilidi kaldır" : "🔒  Kilitle");
+        final int lockIndex = labels.size() - 1;
         AlertDialog d = new AlertDialog.Builder(this)
                 .setTitle(item.name)
                 .setItems(labels.toArray(new String[0]), (dialog, which) -> {
-                    if (which == 0) onItemClick(item);
+                    if (which == lockIndex) toggleLock(LockStore.itemKey(item), !lockedItem);
+                    else if (which == 0) onItemClick(item);
                     else if (which == 1) onFavoriteToggle(item);
                     else moveFavorite(item, which);
                 })
                 .create();
         Ui.show(d);
+    }
+
+    private void toggleLock(String key, boolean lock) {
+        if (!ParentalLock.enabled(this)) {
+            Toast.makeText(this, "Önce Ayarlar > Ebeveyn kilidi ile bir PIN belirle.", Toast.LENGTH_LONG).show();
+            return;
+        }
+        Runnable apply = () -> {
+            LockStore.set(this, key, lock);
+            if (lock && previewItem != null && LockStore.blocked(this, previewItem)) {
+                releasePreview();
+                previewItem = null;
+                tvPreviewHint.setVisibility(View.VISIBLE);
+            }
+            itemsAdapter.notifyDataSetChanged();
+            categoryAdapter.notifyDataSetChanged();
+            Toast.makeText(this, lock ? "Kilitlendi." : "Kilit kaldırıldı.", Toast.LENGTH_SHORT).show();
+        };
+        if (lock) apply.run();
+        else LockStore.ask(this, apply, null); // kilidi kaldırmak PIN ister
+    }
+
+    /** Kategoriye basılı tutunca kilitle / kilidi kaldır. */
+    private boolean onCategoryLongPress(String id) {
+        if (CAT_ALL.equals(id) || CAT_FAV.equals(id)) return false;
+        StreamItem.Kind kind;
+        if (mode == Mode.LIVE) kind = StreamItem.Kind.LIVE;
+        else if (mode == Mode.VOD) kind = StreamItem.Kind.VOD;
+        else if (mode == Mode.SERIES) kind = StreamItem.Kind.SERIES;
+        else return false;
+        String key = LockStore.categoryKey(kind, id);
+        boolean locked = LockStore.has(this, key);
+        AlertDialog d = new AlertDialog.Builder(this)
+                .setTitle("Kategori kilidi")
+                .setItems(new String[]{locked ? "🔓  Kilidi kaldır" : "🔒  Kategoriyi kilitle"},
+                        (dialog, which) -> toggleLock(key, !locked))
+                .create();
+        Ui.show(d);
+        return true;
     }
 
     /** @param action 2 = en başa, 3 = yukarı, 4 = aşağı */

@@ -42,6 +42,12 @@ public class MediaAdapter extends RecyclerView.Adapter<MediaAdapter.MediaViewHol
     }
 
     private LongPressListener longPressListener;
+    private boolean showNumbers;
+
+    /** Canlı kanalların başında kumandayla yazılan sıra numarası görünür. */
+    void setShowNumbers(boolean show) {
+        this.showNumbers = show;
+    }
 
     void setLongPressListener(LongPressListener l) {
         this.longPressListener = l;
@@ -95,7 +101,11 @@ public class MediaAdapter extends RecyclerView.Adapter<MediaAdapter.MediaViewHol
     @Override
     public void onBindViewHolder(@NonNull final MediaViewHolder holder, int position) {
         final StreamItem item = items.get(position);
-        holder.tvTitle.setText(item.name);
+        holder.tvTitle.setText(showNumbers && item.kind == StreamItem.Kind.LIVE
+                ? (position + 1) + "  " + item.name : item.name);
+        if (LockStore.marked(holder.itemView.getContext(), item)) {
+            holder.tvTitle.setText("🔒 " + holder.tvTitle.getText());
+        }
 
         if (style == STYLE_POSTER) {
             bindPoster(holder, item);

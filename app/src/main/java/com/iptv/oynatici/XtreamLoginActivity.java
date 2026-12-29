@@ -2,6 +2,7 @@ package com.iptv.oynatici;
 
 import android.net.Uri;
 import android.os.Bundle;
+import android.view.ViewGroup;
 import android.os.Handler;
 import android.os.Looper;
 import android.text.InputType;
@@ -37,6 +38,7 @@ public class XtreamLoginActivity extends BaseActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_xtream_login);
+        addPhoneButton();
 
         Button btnBack = findViewById(R.id.btnBack);
         etHost = findViewById(R.id.etHost);
@@ -149,4 +151,32 @@ public class XtreamLoginActivity extends BaseActivity {
         mainHandler.removeCallbacksAndMessages(null);
         io.shutdownNow();
     }
+
+    private static final int REQ_PHONE = 51;
+
+    private void addPhoneButton() {
+        View save = findViewById(R.id.btnSaveXtream);
+        ViewGroup parent = (ViewGroup) save.getParent();
+        Button phone = new Button(this);
+        phone.setText("📱 Telefondan gir (QR)");
+        phone.setAllCaps(false);
+        phone.setOnClickListener(v -> startActivityForResult(
+                new android.content.Intent(this, PhoneInputActivity.class)
+                        .putExtra(PhoneInputActivity.EXTRA_XTREAM, true), REQ_PHONE));
+        parent.addView(phone, parent.indexOfChild(save), new ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+    }
+
+    @Override
+    @SuppressWarnings("deprecation")
+    protected void onActivityResult(int requestCode, int resultCode, android.content.Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode != REQ_PHONE || resultCode != RESULT_OK || data == null) return;
+        etHost.setText(data.getStringExtra("host"));
+        etUser.setText(data.getStringExtra("user"));
+        etPass.setText(data.getStringExtra("pass"));
+        findViewById(R.id.btnSaveXtream).requestFocus();
+        Toast.makeText(this, "Bilgiler geldi. Kontrol edip kaydet.", Toast.LENGTH_LONG).show();
+    }
+
 }

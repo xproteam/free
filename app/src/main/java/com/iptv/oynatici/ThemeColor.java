@@ -23,18 +23,21 @@ final class ThemeColor {
 
     /** Ekranın yeniden kurulmasını gerektiren görünüm ayarlarının özeti. */
     static int signature(Context c) {
-        return current(c) * 10 + Settings.textSize(c);
+        return current(c) * 10 + Settings.textSize(c) + (Settings.blackTheme(c) ? 100 : 0);
     }
 
     static Context wrap(Context base) {
         int theme = current(base);
         int text = Settings.textSize(base);
-        if (theme == 0 && text == 1) return base;
+        boolean black = Settings.blackTheme(base);
+        if (theme == 0 && text == 1 && !black) return base;
         Configuration c = new Configuration();
         // 0 = sistemin yazı boyutu aynen kalsın; aksi halde sistem ayarının üstüne çarpılır
         c.fontScale = text == 1 ? 0f
                 : base.getResources().getConfiguration().fontScale * TEXT_SCALES[text];
-        if (theme != 0) c.mcc = 900 + theme;
+        // 90x: tema rengi, 91x: aynı renk + tam siyah arka plan
+        if (black) c.mcc = 910 + theme;
+        else if (theme != 0) c.mcc = 900 + theme;
         return base.createConfigurationContext(c);
     }
 }

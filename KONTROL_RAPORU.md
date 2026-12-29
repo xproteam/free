@@ -271,3 +271,11 @@
 ---
 # v7.7.0
 - Küçük pencere açıkken ikinci yayın başlamaz, sahipsiz ses kalmaz; uyku zamanlayıcı önizlemeyi de durdurur.
+
+---
+# v7.8.0
+- Odak büyümesi, kanal bilgi bandı, kanal numaraları, kaydırma hareketleri, kategori şeridi, alt menü, kart boyutu, dizi afişi, tam siyah tema.
+
+---
+# v7.9.0
+- Telefondan QR ile giriş, kanal/kategori kilidi, uygulama içi güncelleme.

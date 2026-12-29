@@ -1,6 +1,7 @@
 package com.iptv.oynatici;
 
 import android.os.Bundle;
+import android.view.ViewGroup;
 import android.view.View;
 import android.widget.Button;
 import android.widget.EditText;
@@ -25,6 +26,7 @@ public class M3uLoginActivity extends BaseActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_m3u_login);
+        addPhoneButton();
 
         Button btnBack = findViewById(R.id.btnBack);
         final EditText etUrl = findViewById(R.id.etM3uUrl);
@@ -109,4 +111,31 @@ public class M3uLoginActivity extends BaseActivity {
             finish();
         });
     }
+
+    private static final int REQ_PHONE = 51;
+
+    private void addPhoneButton() {
+        View save = findViewById(R.id.btnSaveM3u);
+        ViewGroup parent = (ViewGroup) save.getParent();
+        Button phone = new Button(this);
+        phone.setText("📱 Telefondan gir (QR)");
+        phone.setAllCaps(false);
+        phone.setOnClickListener(v -> startActivityForResult(
+                new android.content.Intent(this, PhoneInputActivity.class)
+                        .putExtra(PhoneInputActivity.EXTRA_XTREAM, false), REQ_PHONE));
+        parent.addView(phone, parent.indexOfChild(save), new ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+    }
+
+    @Override
+    @SuppressWarnings("deprecation")
+    protected void onActivityResult(int requestCode, int resultCode, android.content.Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode != REQ_PHONE || resultCode != RESULT_OK || data == null) return;
+        ((android.widget.EditText) findViewById(R.id.etM3uUrl)).setText(data.getStringExtra("url"));
+        ((android.widget.EditText) findViewById(R.id.etM3uRaw)).setText("");
+        findViewById(R.id.btnSaveM3u).requestFocus();
+        Toast.makeText(this, "Bilgiler geldi. Kontrol edip kaydet.", Toast.LENGTH_LONG).show();
+    }
+
 }

@@ -117,7 +117,7 @@
             android:layout_width="@dimen/sidebar_width"
             android:layout_height="match_parent"
             android:orientation="vertical"
-            android:background="#0E1524">
+            android:background="@color/dk_0e1524">
 
             <EditText
                 android:id="@+id/etCatSearch"
@@ -152,7 +152,8 @@
 
             <androidx.recyclerview.widget.RecyclerView
                 android:id="@+id/rvItems"
-                android:layout_width="match_parent"
+            android:clipChildren="false"
+            android:layout_width="match_parent"
                 android:layout_height="match_parent"
                 android:padding="4dp"
                 android:clipToPadding="false" />

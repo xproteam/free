@@ -10,8 +10,22 @@ android {
         applicationId "com.iptv.oynatici"
         minSdk 21
         targetSdk 34
-        versionCode 27
-        versionName "7.7.0"
+        resValue "string", "update_repo", System.getenv("GITHUB_REPOSITORY") ?: "xproteam/free"
+        versionCode 29
+        versionName "7.9.0"
+    }
+
+    // Güncellemeler üst üste kurulabilsin diye sabit imza (GitHub secret'larından gelir)
+    def keystorePath = System.getenv("KEYSTORE_FILE")
+    if (keystorePath) {
+        signingConfigs {
+            debug {
+                storeFile file(keystorePath)
+                storePassword System.getenv("KEYSTORE_PASSWORD")
+                keyAlias "kaplan"
+                keyPassword System.getenv("KEYSTORE_PASSWORD")
+            }
+        }
     }
 
     buildTypes {
@@ -52,4 +66,6 @@ dependencies {
     // OkHttp: bağlantı havuzu / HTTP2 ile büyük (4K) dosyalarda daha kararlı akış
     implementation 'androidx.media3:media3-datasource-okhttp:1.4.1'
     implementation 'com.squareup.okhttp3:okhttp:4.12.0'
+    // Telefondan giriş için QR kod
+    implementation 'com.google.zxing:core:3.5.3'
 }

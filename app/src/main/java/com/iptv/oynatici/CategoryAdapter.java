@@ -34,6 +34,16 @@ public class CategoryAdapter extends RecyclerView.Adapter<CategoryAdapter.VH> {
     private String selectedId = "";
     private final Listener listener;
 
+    interface LongPressListener {
+        boolean onCategoryLongPress(String id);
+    }
+
+    private LongPressListener longPress;
+
+    void setLongPressListener(LongPressListener l) {
+        this.longPress = l;
+    }
+
     public CategoryAdapter(Listener listener) {
         this.listener = listener;
     }
@@ -65,6 +75,9 @@ public class CategoryAdapter extends RecyclerView.Adapter<CategoryAdapter.VH> {
 
     @Override
     public void onBindViewHolder(@NonNull VH holder, int position) {
+        final int at = position;
+        holder.itemView.setOnLongClickListener(v ->
+                longPress != null && at < entries.size() && longPress.onCategoryLongPress(entries.get(at).id));
         final Entry e = entries.get(position);
         holder.tvName.setText(e.title);
         holder.tvCount.setText(String.valueOf(e.count));

@@ -141,6 +141,24 @@ public final class Settings {
         sp(c).edit().putInt("volume_boost", v).apply();
     }
 
+    /** 0 küçük, 1 orta, 2 büyük. */
+    public static int cardSize(Context c) {
+        return Math.max(0, Math.min(2, sp(c).getInt("card_size", 1)));
+    }
+
+    public static void setCardSize(Context c, int v) {
+        sp(c).edit().putInt("card_size", v).apply();
+    }
+
+    public static boolean blackTheme(Context c) {
+        // attachBaseContext içinde de çağrılır
+        return c.getSharedPreferences(PREF, Context.MODE_PRIVATE).getBoolean("black_theme", false);
+    }
+
+    public static void setBlackTheme(Context c, boolean on) {
+        sp(c).edit().putBoolean("black_theme", on).apply();
+    }
+
     // ---- Açılış sayfası ve sıralama
 
     /** Uygulama açılınca otomatik gidilecek sayfa: 0 Ana ekran, 1 Canlı TV, 2 Filmler, 3 Diziler, 4 Favoriler, 5 Son izlenenler. */
