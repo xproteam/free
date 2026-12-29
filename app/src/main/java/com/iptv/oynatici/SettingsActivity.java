@@ -85,6 +85,32 @@ public class SettingsActivity extends BaseActivity {
         final String[] buffers = {"Hızlı", "Dengeli", "Kararlı", "Otomatik"};
         tvFormat.setText(formats[Math.max(0, Math.min(1, Settings.liveFormat(this)))]);
         tvBuffer.setText(buffers[Math.max(0, Math.min(3, Settings.bufferProfile(this)))]);
+        final android.widget.TextView tvSeekStep = findViewById(R.id.tvSeekStepVal);
+        final int[] steps = {10, 15, 30, 60};
+        tvSeekStep.setText(Settings.seekStepSec(this) + " sn");
+        findViewById(R.id.rowSeekStep).setOnClickListener(v -> {
+            int cur = Settings.seekStepSec(this);
+            int idx = 0;
+            for (int i = 0; i < steps.length; i++) if (steps[i] == cur) idx = i;
+            int next = steps[(idx + 1) % steps.length];
+            Settings.setSeekStepSec(this, next);
+            tvSeekStep.setText(next + " sn");
+        });
+        final android.widget.TextView tvFastSeek = findViewById(R.id.tvFastSeekVal);
+        tvFastSeek.setText(Settings.fastSeek(this) ? "Açık" : "Kapalı");
+        findViewById(R.id.rowFastSeek).setOnClickListener(v -> {
+            boolean now = !Settings.fastSeek(this);
+            Settings.setFastSeek(this, now);
+            tvFastSeek.setText(now ? "Açık" : "Kapalı");
+        });
+        final android.widget.TextView tvSubSize = findViewById(R.id.tvSubSizeVal);
+        final String[] subSizes = {"Küçük", "Normal", "Büyük", "Çok büyük"};
+        tvSubSize.setText(subSizes[Math.max(0, Math.min(3, Settings.subtitleSize(this)))]);
+        findViewById(R.id.rowSubSize).setOnClickListener(v -> {
+            int next = (Settings.subtitleSize(this) + 1) % subSizes.length;
+            Settings.setSubtitleSize(this, next);
+            tvSubSize.setText(subSizes[next]);
+        });
         final android.widget.TextView tvStart = findViewById(R.id.tvStartPageVal);
         final String[] pages = {"Ana ekran", "Canlı TV", "Filmler", "Diziler", "Favoriler", "Son izlenenler"};
         tvStart.setText(pages[Math.max(0, Math.min(pages.length - 1, Settings.startPage(this)))]);
@@ -123,12 +149,6 @@ public class SettingsActivity extends BaseActivity {
             int next = (Settings.bufferProfile(this) + 1) % buffers.length;
             Settings.setBufferProfile(this, next);
             tvBuffer.setText(buffers[next]);
-        });
-
-        ((android.widget.TextView) findViewById(R.id.tvThemeVal)).setText(ThemeColor.NAMES[ThemeColor.current(this)]);
-        findViewById(R.id.rowTheme).setOnClickListener(v -> {
-            Settings.setThemeColor(this, (ThemeColor.current(this) + 1) % ThemeColor.NAMES.length);
-            recreate();
         });
 
         findViewById(R.id.btnBack).setOnClickListener(v -> finish());

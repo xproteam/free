@@ -78,7 +78,7 @@ public class BrowseActivity extends BaseActivity
     private MediaAdapter itemsAdapter;
     private CategoryAdapter categoryAdapter;
 
-    private static final String[] SORT_LABELS = {"Sırala: Varsayılan", "Sırala: A → Z", "Sırala: Z → A", "Sırala: Puan", "Sırala: Son eklenen"};
+    private static final String[] SORT_LABELS = {"Sırala: Varsayılan", "Sırala: A → Z", "Sırala: Z → A", "Sırala: Puan"};
     private int sortMode = 0;
     private boolean hideAdult;
     private Set<String> adultLive = new HashSet<>();
@@ -93,7 +93,6 @@ public class BrowseActivity extends BaseActivity
     private boolean previewEnabled = false;
     private PreviewPlayer preview;
     private StreamItem previewItem;
-    private boolean returningFromPlayer = false;
     private View previewPane;
     private TextView tvPreviewTitle;
     private TextView tvPreviewCat;
@@ -192,16 +191,14 @@ public class BrowseActivity extends BaseActivity
 
         btnSort = findViewById(R.id.btnSort);
         sortMode = Settings.sortMode(this, mode.name());
-        // Film/dizi: puan sıralaması; Xtream'de ayrıca «Son eklenen»
-        final int sortCount = style != MediaAdapter.STYLE_POSTER ? 3 : (repo.getAccount().isXtream() ? 5 : 4);
-        if (sortMode >= sortCount) sortMode = 0;
+        if (sortMode >= (style == MediaAdapter.STYLE_POSTER ? 4 : 3)) sortMode = 0;
         if (mode == Mode.HISTORY) {
             btnSort.setText("Geçmişi temizle");
             btnSort.setOnClickListener(v -> confirmClearHistory());
         } else {
             btnSort.setText(SORT_LABELS[sortMode]);
             btnSort.setOnClickListener(v -> {
-                sortMode = (sortMode + 1) % sortCount;
+                sortMode = (sortMode + 1) % (style == MediaAdapter.STYLE_POSTER ? 4 : 3);
                 btnSort.setText(SORT_LABELS[sortMode]);
                 Settings.setSortMode(this, mode.name(), sortMode);
                 rebuild(true);
@@ -429,7 +426,7 @@ public class BrowseActivity extends BaseActivity
 
         if (s.mode == Mode.HISTORY) {
             for (StreamItem it : HistoryStore.list(s.app, s.scope)) {
-                if (it.matches(q) && !ParentalLock.hides(s.app, it)) r.items.add(it);
+                if (it.matches(q)) r.items.add(it);
             }
             return r;
         }
@@ -524,13 +521,6 @@ public class BrowseActivity extends BaseActivity
                 @Override
                 public int compare(StreamItem a, StreamItem b) {
                     return Float.compare(b.ratingValue, a.ratingValue);
-                }
-            });
-        } else if (sortMode == 4) {
-            Collections.sort(out, new Comparator<StreamItem>() {
-                @Override
-                public int compare(StreamItem a, StreamItem b) {
-                    return Long.compare(b.added, a.added);
                 }
             });
         }
@@ -656,7 +646,7 @@ public class BrowseActivity extends BaseActivity
     public void onItemClick(StreamItem item) {
         Account account = repo.getAccount();
         if (item.isSeriesContainer()) {
-            if (!account.isXtream() && !item.id.startsWith(SeriesGrouper.ID_PREFIX)) {
+            if (!account.isXtream()) {
                 Toast.makeText(this, "Bölüm listesi yalnızca Xtream kaynaklarında desteklenir.",
                         Toast.LENGTH_SHORT).show();
                 return;
@@ -707,9 +697,7 @@ public class BrowseActivity extends BaseActivity
         // Kuyruk: canlıda aynı türdeki görünen kanallar (kanal değiştirme), filmde yalnızca kendisi
         List<StreamItem> queue = new ArrayList<>();
         int startIndex = 0;
-        if (item.kind == StreamItem.Kind.VOD
-                || (mode == Mode.HISTORY && item.kind == StreamItem.Kind.SERIES)) {
-            // Geçmiş sırası bölüm sırası değildir: otomatik «sonraki» alakasız/önceki bölümü açmasın
+        if (item.kind == StreamItem.Kind.VOD) {
             queue.add(item);
         } else {
             boolean found = false;
@@ -728,7 +716,6 @@ public class BrowseActivity extends BaseActivity
             }
         }
         PlaybackQueue.set(queue, startIndex);
-        returningFromPlayer = true;
         startActivity(new Intent(this, PlayerActivity.class));
     }
 
@@ -776,24 +763,19 @@ public class BrowseActivity extends BaseActivity
 
     private boolean previewAllowedNow() {
         // Mobil veride (ölçülü bağlantı) otomatik önizleme veri harcar: ayardan açılmadıkça kapalı
-        // Chromecast açıkken kanal doğrudan TV'ye gider; ikinci bağlantı açılmaz
-        return !CastHelper.isCasting(this) && (Settings.previewOnMobileData(this) || !Ui.isMetered(this));
+        return Settings.previewOnMobileData(this) || !Ui.isMetered(this);
     }
 
     /** Ekran görününce: tam ekrandan dönüldüyse en son izlenen kanalı, yoksa geçmişteki son kanalı önizler. */
     private void resumePreview() {
         if (!previewEnabled) return;
         StreamItem q = PlaybackQueue.current();
-        // Kuyruktaki kanal yalnızca ilk açılışta veya tam ekrandan dönüşte alınır;
-        // yoksa uygulamaya geri dönünce son seçtiğin önizleme eskisiyle değişirdi
-        boolean useQueue = previewItem == null || returningFromPlayer;
-        returningFromPlayer = false;
-        if (useQueue && q != null && q.kind == StreamItem.Kind.LIVE && !ParentalLock.hides(this, q)) {
+        if (q != null && q.kind == StreamItem.Kind.LIVE) {
             previewItem = q; // tam ekranda kanal değiştirdiysen son kanal görünür
         }
         if (previewItem == null) {
             for (StreamItem h : HistoryStore.list(this, repo.getAccount().cacheKey())) {
-                if (h.kind == StreamItem.Kind.LIVE && !ParentalLock.hides(this, h)) {
+                if (h.kind == StreamItem.Kind.LIVE) {
                     previewItem = h;
                     break;
                 }
@@ -804,11 +786,10 @@ public class BrowseActivity extends BaseActivity
             return;
         }
         updatePreviewInfo();
-        itemsAdapter.notifyDataSetChanged(); // «Önizlemede» işareti doğru kanalda olsun
         if (previewAllowedNow()) {
             startPlayer(previewItem);
         } else {
-            tvPreviewHint.setText("Önizleme kapalı (mobil veri veya Chromecast).\nTam ekran için ▶ düğmesine bas.");
+            tvPreviewHint.setText("Mobil veride önizleme kapalı.\nTam ekran için ▶ düğmesine bas.");
             tvPreviewHint.setVisibility(View.VISIBLE);
         }
     }
@@ -818,23 +799,10 @@ public class BrowseActivity extends BaseActivity
             playFullscreen(item); // veri tasarrufu: doğrudan tam ekran (eski davranış)
             return;
         }
-        StreamItem old = previewItem;
         previewItem = item;
         updatePreviewInfo();
         startPlayer(item);
-        refreshRow(old); // «Önizlemede» işareti: yalnızca iki satır yeniden çizilir
-        refreshRow(item);
-    }
-
-    private void refreshRow(StreamItem item) {
-        if (item == null) return;
-        List<StreamItem> list = itemsAdapter.getItems();
-        for (int i = 0; i < list.size(); i++) {
-            if (sameStream(list.get(i), item)) {
-                itemsAdapter.notifyItemChanged(i);
-                return;
-            }
-        }
+        itemsAdapter.notifyDataSetChanged(); // «Önizlemede» işareti
     }
 
     private void startPlayer(StreamItem item) {

@@ -51,18 +51,16 @@ public final class M3uParser {
                 String logo = "";
                 String tvgName = "";
                 Matcher m = ATTR.matcher(t);
-                int attrEnd = 0;
                 while (m.find()) {
-                    attrEnd = m.end();
                     String key = m.group(1).toLowerCase(Locale.ROOT);
                     String val = m.group(2).trim();
                     if ("group-title".equals(key)) group = val;
                     else if ("tvg-logo".equals(key)) logo = val;
                     else if ("tvg-name".equals(key)) tvgName = val;
                 }
-                // Başlık: son öznitelikten sonraki ilk virgülün arkası
-                // (öznitelik içindeki virgüller ve başlıktaki tırnaklar bozmasın)
-                int comma = t.indexOf(',', attrEnd);
+                // Başlık: son tırnaktan sonraki ilk virgülün arkası (öznitelik içindeki virgüller bozmasın)
+                int lastQuote = t.lastIndexOf('"');
+                int comma = t.indexOf(',', lastQuote >= 0 ? lastQuote : 0);
                 String title = comma >= 0 ? t.substring(comma + 1).trim() : "";
                 if (title.isEmpty()) title = tvgName;
                 pendingTitle = title;
@@ -101,12 +99,6 @@ public final class M3uParser {
             String title = pendingTitle.isEmpty() ? ("Yayın #" + counter) : pendingTitle;
 
             StreamItem.Kind kind = detectKind(url, group);
-            String lowerUrl = url.toLowerCase(Locale.ROOT);
-            // «Dizi Adı S01E02» biçimindeki kayıtlar .mp4 olsa da dizidir
-            if (!lowerUrl.contains("/live/") && !lowerUrl.contains("/movie/")
-                    && SeriesGrouper.parse(title) != null) {
-                kind = StreamItem.Kind.SERIES;
-            }
             StreamItem item = new StreamItem(kind, String.valueOf(counter++), title,
                     group, group, pendingLogo, "", "", url);
 
@@ -136,7 +128,6 @@ public final class M3uParser {
         bundle.liveCategories.addAll(liveGroups.values());
         bundle.vodCategories.addAll(vodGroups.values());
         bundle.seriesCategories.addAll(seriesGroups.values());
-        SeriesGrouper.group(bundle);
         return bundle;
     }
 

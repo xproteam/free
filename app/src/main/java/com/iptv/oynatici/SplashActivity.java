@@ -23,11 +23,6 @@ public class SplashActivity extends AppCompatActivity {
     private boolean launched = false;
 
     @Override
-    protected void attachBaseContext(android.content.Context base) {
-        super.attachBaseContext(ThemeColor.wrap(base));
-    }
-
-    @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         Ui.allowCutout(getWindow());

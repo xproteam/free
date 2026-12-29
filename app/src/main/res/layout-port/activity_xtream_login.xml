@@ -16,6 +16,19 @@
             <TextView android:id="@+id/tvError" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginBottom="10dp" android:background="@drawable/bg_error_box" android:padding="10dp" android:textColor="#F2B8BE" android:textSize="12sp" android:visibility="gone" />
             <Button android:id="@+id/btnSaveXtream" android:layout_width="match_parent" android:layout_height="48dp" android:layout_marginTop="4dp" android:background="@drawable/bg_login_button" android:text="KULLANICI EKLE" android:textColor="@color/btn_primary_text" android:textSize="14sp" android:textStyle="bold" />
             <Button android:id="@+id/btnSaveAnyway" android:layout_width="match_parent" android:layout_height="40dp" android:layout_marginTop="8dp" android:background="@drawable/bg_button_soft" android:text="Yine de kaydet" android:textAllCaps="false" android:textSize="12sp" android:textColor="@color/text_primary" android:visibility="gone" />
+            <TextView
+                android:id="@+id/btnPhoneSetup"
+                android:layout_width="match_parent"
+                android:layout_height="44dp"
+                android:layout_marginTop="10dp"
+                android:gravity="center"
+                android:text="📱  Telefonla gir (QR gerekmez)"
+                android:textColor="#FFFFFF"
+                android:textSize="13sp"
+                android:background="@drawable/bg_login_field"
+                android:clickable="true"
+                android:focusable="true" />
+
         </LinearLayout>
     </LinearLayout>
 </ScrollView>

@@ -29,6 +29,13 @@ import androidx.annotation.NonNull;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.widget.TooltipCompat;
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
+import androidx.media3.datasource.DefaultDataSource;
+import androidx.media3.exoplayer.SeekParameters;
+import androidx.media3.ui.SubtitleView;
+import java.util.Collections;
+import android.os.SystemClock;
 import androidx.media3.common.AudioAttributes;
 import androidx.media3.common.C;
 import androidx.media3.common.MediaItem;
@@ -58,7 +65,9 @@ import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.TimeUnit;
 
+import okhttp3.OkHttpClient;
 
 /**
  * Oynatıcı: kendi çizgi-ikonlu kontrolleri, program rehberi (EPG) paneli, kanal/bölüm listesi,
@@ -72,7 +81,8 @@ public class PlayerActivity extends AppCompatActivity {
     private static final long RECONNECT_DELAY_MS = 2_000L;
     private static final long EPG_REFRESH_MS = 90_000L;
     private static final long HIDE_DELAY_MS = 4_500L;
-    private static final long SEEK_STEP_MS = 10_000L;
+    private static final long RAPID_TAP_WINDOW_MS = 700L;
+    private static final long INTRO_SKIP_MS = 85_000L;
 
     private static final int PANEL_NONE = 0;
     private static final int PANEL_EPG = 1;
@@ -126,7 +136,6 @@ public class PlayerActivity extends AppCompatActivity {
 
     // ---- durum
     private ExoPlayer player;
-    private CastHelper castHelper;
     private Account account;
     private StreamItem current;
 
@@ -150,6 +159,29 @@ public class PlayerActivity extends AppCompatActivity {
         }
     };
     private boolean historyAdded = false;
+    private DefaultTrackSelector trackSelector;
+    private boolean audioOnly = false;
+    private long lastSkipAt = 0L;
+    private int lastSkipDir = 0;
+    private boolean swipeSeeking = false;
+    private long swipeTargetMs = 0L;
+    private TextView btnSkip;
+    private int skipMode = 0; // 0 yok, 1 girişi atla, 2 sonraki bölüm
+    private boolean introDismissed = false;
+
+    private final ActivityResultLauncher<String[]> pickSubtitle = registerForActivityResult(
+            new ActivityResultContracts.OpenDocument(),
+            uri -> {
+                if (uri != null) loadExternalSubtitle(uri);
+            });
+
+    private final Runnable skipRunnable = new Runnable() {
+        @Override
+        public void run() {
+            updateSkipButton();
+            handler.postDelayed(this, 1000L);
+        }
+    };
     private boolean inPip = false;
     private boolean scrubbing = false;
     private int panelMode = PANEL_NONE;
@@ -160,6 +192,30 @@ public class PlayerActivity extends AppCompatActivity {
     private long lastEpgRequest = 0L;
 
     private final SimpleDateFormat hm = new SimpleDateFormat("HH:mm", Locale.ROOT);
+
+    /** Kanal değiştirirken bağlantı havuzu yeniden kullanılsın diye paylaşılır. */
+    private static OkHttpClient liveClient;
+    private static OkHttpClient vodClient;
+
+    /** Canlı: 30 sn okuma süresi (takılmayı çabuk anla). Film/dizi: 60 sn (sarma sonrası yavaş sunucuyu bekle). */
+    private static synchronized OkHttpClient client(boolean vod) {
+        if (vod) {
+            if (vodClient == null) vodClient = buildClient(60);
+            return vodClient;
+        }
+        if (liveClient == null) liveClient = buildClient(30);
+        return liveClient;
+    }
+
+    private static OkHttpClient buildClient(int readSeconds) {
+        return new OkHttpClient.Builder()
+                .connectTimeout(15, TimeUnit.SECONDS)
+                .readTimeout(readSeconds, TimeUnit.SECONDS)
+                .followRedirects(true)
+                .followSslRedirects(true)
+                .retryOnConnectionFailure(true)
+                .build();
+    }
 
     private final Handler handler = new Handler(Looper.getMainLooper());
 
@@ -219,7 +275,8 @@ public class PlayerActivity extends AppCompatActivity {
             if (state == Player.STATE_READY) {
                 reconnects = 0;
                 hideMessage();
-                if (!historyAdded && current != null && !isCatchUp()) {
+                if (isLive()) updateModeUi(); // süresi belli çıkan «canlı» kayıtlarda sarma düğmeleri açılsın
+                if (!historyAdded && current != null) {
                     // Yayın gerçekten açıldıysa «Son izlenenler»e yaz (hızlı kanal gezerken boşuna kayıt oluşmaz)
                     historyAdded = true;
                     HistoryStore.add(PlayerActivity.this, account.cacheKey(), current);
@@ -252,11 +309,6 @@ public class PlayerActivity extends AppCompatActivity {
     // ------------------------------------------------------------------ yaşam döngüsü
 
     @Override
-    protected void attachBaseContext(android.content.Context base) {
-        super.attachBaseContext(ThemeColor.wrap(base));
-    }
-
-    @Override
     protected void onCreate(Bundle savedInstanceState) {
         Ui.allowCutout(getWindow());
         super.onCreate(savedInstanceState);
@@ -284,6 +336,8 @@ public class PlayerActivity extends AppCompatActivity {
         btnPrev = findViewById(R.id.btnPrev);
         btnNext = findViewById(R.id.btnNext);
         btnLast = findViewById(R.id.btnLast);
+        btnSkip = findViewById(R.id.btnSkip);
+        btnSkip.setOnClickListener(v -> onSkipClicked());
         btnRew = findViewById(R.id.btnRew);
         btnFwd = findViewById(R.id.btnFwd);
         btnFav = findViewById(R.id.btnFav);
@@ -327,32 +381,10 @@ public class PlayerActivity extends AppCompatActivity {
         rvPanel.setLayoutManager(new LinearLayoutManager(this));
         rvPanel.setHasFixedSize(true);
 
-        resizeModeIndex = Math.max(0, Math.min(resizeModes.length - 1, Settings.resizeMode(this)));
-        playerView.setResizeMode(resizeModes[resizeModeIndex]);
-
         setupButtons();
         setupSeekBar();
 
         setupGestures();
-
-        castHelper = CastHelper.create(this, findViewById(R.id.btnPip), new CastHelper.Listener() {
-            @Override
-            public void onCastConnected() {
-                if (player == null || current == null) return;
-                saveResume(); // TV, telefonda kalınan yerden sürsün
-                castCurrent();
-            }
-
-            @Override
-            public void onCastDisconnected(long positionMs) {
-                if (player == null || current == null) return;
-                if (!isLive() && !isCatchUp() && positionMs > 10_000L) {
-                    ResumeStore.put(PlayerActivity.this, resumeKey(), positionMs);
-                }
-                hideMessage();
-                playVariant(true);
-            }
-        });
 
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
             @Override
@@ -410,8 +442,8 @@ public class PlayerActivity extends AppCompatActivity {
         btnPrev.setOnClickListener(v -> zap(-1));
         btnNext.setOnClickListener(v -> zap(1));
         btnLast.setOnClickListener(v -> lastChannel());
-        btnRew.setOnClickListener(v -> seekBy(-SEEK_STEP_MS));
-        btnFwd.setOnClickListener(v -> seekBy(SEEK_STEP_MS));
+        btnRew.setOnClickListener(v -> seekBy(-seekStepMs()));
+        btnFwd.setOnClickListener(v -> seekBy(seekStepMs()));
         btnFav.setOnClickListener(v -> toggleFavorite());
         btnEpg.setOnClickListener(v -> openPanel(PANEL_EPG));
         btnChannels.setOnClickListener(v -> openPanel(PANEL_LIST));
@@ -424,13 +456,12 @@ public class PlayerActivity extends AppCompatActivity {
         findViewById(R.id.btnAspect).setOnClickListener(v -> {
             resizeModeIndex = (resizeModeIndex + 1) % resizeModes.length;
             playerView.setResizeMode(resizeModes[resizeModeIndex]);
-            Settings.setResizeMode(this, resizeModeIndex);
             flash("En-boy: " + resizeLabels[resizeModeIndex]);
             scheduleHide();
         });
         findViewById(R.id.btnAudio).setOnClickListener(v -> openTrackDialog(C.TRACK_TYPE_AUDIO, "Ses"));
-        findViewById(R.id.btnSubs).setOnClickListener(v -> openTrackDialog(C.TRACK_TYPE_TEXT, "Altyazı"));
-        findViewById(R.id.btnQuality).setOnClickListener(v -> openTrackDialog(C.TRACK_TYPE_VIDEO, "Video kalitesi"));
+        findViewById(R.id.btnSubs).setOnClickListener(v -> showSubtitleMenu());
+        findViewById(R.id.btnQuality).setOnClickListener(v -> showQualityMenu());
         btnSpeed.setOnClickListener(v -> showSpeedDialog());
         btnSleep.setOnClickListener(v -> showSleepDialog());
         findViewById(R.id.btnLock).setOnClickListener(v -> setLocked(true));
@@ -463,7 +494,6 @@ public class PlayerActivity extends AppCompatActivity {
     @Override
     protected void onStart() {
         super.onStart();
-        if (castHelper != null) castHelper.register();
         if (Build.VERSION.SDK_INT > 23) {
             startPlayback();
         }
@@ -492,7 +522,6 @@ public class PlayerActivity extends AppCompatActivity {
         if (Build.VERSION.SDK_INT > 23) {
             stopPlayback();
         }
-        if (castHelper != null) castHelper.unregister();
     }
 
     @Override
@@ -514,7 +543,7 @@ public class PlayerActivity extends AppCompatActivity {
     private void startPlayback() {
         if (player != null || current == null) return;
 
-        OkHttpDataSource.Factory httpFactory = new OkHttpDataSource.Factory(HttpClients.get())
+        OkHttpDataSource.Factory httpFactory = new OkHttpDataSource.Factory(client(current.kind != StreamItem.Kind.LIVE))
                 .setUserAgent(Http.USER_AGENT);
 
         // Yalnızca cihazın kendi (donanım) çözücüleri; yazılım çözücü yalnızca donanım yoksa devreye girer
@@ -538,11 +567,11 @@ public class PlayerActivity extends AppCompatActivity {
             int[] mb = {100, 150, 180};
             lc.setBufferDurationsMs(p[profile][0], p[profile][1], p[profile][2], p[profile][3])
                     .setTargetBufferBytes((lowRam ? Math.min(64, mb[profile]) : mb[profile]) * 1024 * 1024)
-                    .setBackBuffer(15_000, true);
+                    .setBackBuffer(30_000, true);
         }
         DefaultLoadControl loadControl = lc.build();
 
-        DefaultTrackSelector trackSelector = new DefaultTrackSelector(this);
+        trackSelector = new DefaultTrackSelector(this);
         DefaultTrackSelector.Parameters.Builder pb = trackSelector.buildUponParameters();
         pb.clearVideoSizeConstraints();
         pb.setAllowVideoMixedMimeTypeAdaptiveness(true);
@@ -555,7 +584,7 @@ public class PlayerActivity extends AppCompatActivity {
         trackSelector.setParameters(pb);
 
         player = new ExoPlayer.Builder(this, renderers)
-                .setMediaSourceFactory(new DefaultMediaSourceFactory(this).setDataSourceFactory(httpFactory))
+                .setMediaSourceFactory(new DefaultMediaSourceFactory(this).setDataSourceFactory(new DefaultDataSource.Factory(this, httpFactory)))
                 .setTrackSelector(trackSelector)
                 .setLoadControl(loadControl)
                 .setHandleAudioBecomingNoisy(true)
@@ -566,6 +595,8 @@ public class PlayerActivity extends AppCompatActivity {
                 .setUsage(C.USAGE_MEDIA)
                 .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE)
                 .build(), true);
+        // Hızlı sarma: en yakın anahtar kare (büyük 4K dosyalarda sarma anında; tam kare modu çok yavaş olabilir)
+        player.setSeekParameters(Settings.fastSeek(this) ? SeekParameters.CLOSEST_SYNC : SeekParameters.EXACT);
         player.setVideoScalingMode(C.VIDEO_SCALING_MODE_SCALE_TO_FIT);
         player.addListener(playerListener);
         player.addAnalyticsListener(new AnalyticsListener() {
@@ -584,18 +615,17 @@ public class PlayerActivity extends AppCompatActivity {
             }
         });
         playerView.setPlayer(player);
+        applySubtitleSize();
         if (speed != 1f) player.setPlaybackParameters(new PlaybackParameters(speed));
 
         loadCurrent();
     }
 
     private void stopPlayback() {
-        if (casting() && current != null && !isLive() && !isCatchUp() && castHelper.position() > 10_000L) {
-            ResumeStore.put(this, resumeKey(), castHelper.position());
-        }
         saveResume();
         handler.removeCallbacks(retryRunnable);
         handler.removeCallbacks(epgRunnable);
+        handler.removeCallbacks(skipRunnable);
         handler.removeCallbacks(tickRunnable);
         if (player != null) {
             player.removeListener(playerListener);
@@ -627,14 +657,18 @@ public class PlayerActivity extends AppCompatActivity {
         epgList = new ArrayList<>();
         renderEpg();
         updateModeUi();
+        introDismissed = false;
+        skipMode = 0;
+        btnSkip.setVisibility(View.GONE);
+        handler.removeCallbacks(skipRunnable);
+        handler.postDelayed(skipRunnable, 1000L);
         historyAdded = false;
         buildVariants(url);
         variantIndex = 0;
         reconnects = 0;
         hideMessage();
         handler.removeCallbacks(retryRunnable);
-        if (casting()) castCurrent();
-        else playVariant(true);
+        playVariant(true);
         startEpgIfNeeded();
         if (panelMode == PANEL_EPG) fillEpgPanel();
     }
@@ -678,22 +712,6 @@ public class PlayerActivity extends AppCompatActivity {
         }
     }
 
-    private boolean casting() {
-        return castHelper != null && castHelper.isConnected();
-    }
-
-    /** Geçerli yayını TV'ye gönderir; telefondaki oynatma durur (tek bağlantı hakkı boşa harcanmasın). */
-    private void castCurrent() {
-        handler.removeCallbacks(retryRunnable);
-        player.stop();
-        player.clearMediaItems();
-        long start = isLive() || isCatchUp() ? 0L : ResumeStore.get(this, resumeKey());
-        castHelper.load(current.resolvePlayUrl(account.host, account.user, account.pass),
-                current.name, isLive(), start);
-        showMessage("Chromecast'te oynatılıyor");
-        if (!isCatchUp()) HistoryStore.add(this, account.cacheKey(), current);
-    }
-
     private void playVariant(boolean allowResume) {
         if (player == null || variantIndex >= variants.size()) return;
         Variant v = variants.get(variantIndex);
@@ -704,7 +722,7 @@ public class PlayerActivity extends AppCompatActivity {
         }
 
         long start = C.TIME_UNSET;
-        if (allowResume && current.kind != StreamItem.Kind.LIVE && !isCatchUp()) {
+        if (allowResume && current.kind != StreamItem.Kind.LIVE) {
             long pos = ResumeStore.get(this, resumeKey());
             if (pos > 5_000L) {
                 start = pos;
@@ -733,7 +751,9 @@ public class PlayerActivity extends AppCompatActivity {
         boolean transientNetwork =
                 error.errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED
                         || error.errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT
-                        || error.errorCode == PlaybackException.ERROR_CODE_IO_UNSPECIFIED;
+                        || error.errorCode == PlaybackException.ERROR_CODE_IO_UNSPECIFIED
+                        // Film/dizide sarma sonrası sunucu geçici 4xx/5xx verebilir: konumu koruyarak yeniden dene
+                        || (!isLive() && error.errorCode == PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS);
 
         if (transientNetwork && reconnects < MAX_RECONNECTS) {
             reconnects++;
@@ -769,7 +789,6 @@ public class PlayerActivity extends AppCompatActivity {
             }
             return;
         }
-        if (isCatchUp()) return;
         ResumeStore.markDone(this, resumeKey());
         if (current.kind == StreamItem.Kind.SERIES && PlaybackQueue.moveNoWrap()) {
             loadCurrent(); // sonraki bölüm
@@ -802,6 +821,17 @@ public class PlayerActivity extends AppCompatActivity {
         tvTitle.setText(qualityTag.isEmpty() ? current.name : current.name + "   ·   " + qualityTag);
     }
 
+    /** Film/dizi veya süresi bilinen, sarılabilir kayıt (M3U'da «canlı» sanılan filmler dahil). */
+    private boolean canSeek() {
+        if (!isLive()) return true;
+        return player != null && !player.isCurrentMediaItemLive() && player.isCurrentMediaItemSeekable()
+                && player.getDuration() != C.TIME_UNSET && player.getDuration() > 120_000L;
+    }
+
+    private long seekStepMs() {
+        return Settings.seekStepSec(this) * 1000L;
+    }
+
     private boolean isLive() {
         return current != null && current.kind == StreamItem.Kind.LIVE;
     }
@@ -818,15 +848,13 @@ public class PlayerActivity extends AppCompatActivity {
         btnNext.setVisibility(others ? View.VISIBLE : View.GONE);
         btnLast.setVisibility(live && PlaybackQueue.hasPrevious() ? View.VISIBLE : View.GONE);
         btnChannels.setVisibility(others ? View.VISIBLE : View.GONE);
-        btnRew.setVisibility(live ? View.GONE : View.VISIBLE);
-        btnFwd.setVisibility(live ? View.GONE : View.VISIBLE);
-        btnSpeed.setVisibility(live ? View.GONE : View.VISIBLE);
+        boolean seek = canSeek();
+        btnRew.setVisibility(seek ? View.VISIBLE : View.GONE);
+        btnFwd.setVisibility(seek ? View.VISIBLE : View.GONE);
+        btnSpeed.setVisibility(seek ? View.VISIBLE : View.GONE);
         btnEpg.setVisibility(xtreamLive() ? View.VISIBLE : View.GONE);
-        vodBox.setVisibility(live ? View.GONE : View.VISIBLE);
-        liveBox.setVisibility(live && xtreamLive() ? View.VISIBLE : View.GONE);
-        // Xtream bölümleri favori listesinde gösterilemez (liste yalnızca dizileri içerir): kalbi gizle
-        btnFav.setVisibility(isCatchUp() || (current.kind == StreamItem.Kind.SERIES && current.hasDirectUrl()
-                && (account.isXtream() || current.id.startsWith("ep:"))) ? View.GONE : View.VISIBLE);
+        vodBox.setVisibility(seek ? View.VISIBLE : View.GONE);
+        liveBox.setVisibility(live && !seek && xtreamLive() ? View.VISIBLE : View.GONE);
         updateFavIcon();
         updatePlayIcon();
     }
@@ -839,10 +867,6 @@ public class PlayerActivity extends AppCompatActivity {
 
     private void togglePlay() {
         if (player == null) return;
-        if (casting()) {
-            castHelper.togglePlay();
-            return;
-        }
         if (player.getPlaybackState() == Player.STATE_ENDED) {
             player.seekToDefaultPosition();
             player.prepare();
@@ -854,13 +878,22 @@ public class PlayerActivity extends AppCompatActivity {
     }
 
     private void seekBy(long deltaMs) {
-        if (player == null || isLive()) return;
+        if (player == null || !canSeek()) return;
         long dur = player.getDuration();
         long target = player.getCurrentPosition() + deltaMs;
         if (dur != C.TIME_UNSET && dur > 0) target = Math.min(target, dur - 1000L);
         player.seekTo(Math.max(0L, target));
         updateProgressUi();
         scheduleHide();
+    }
+
+    /** Çift dokunuş veya hemen ardından gelen dokunuşlar: ilgili tarafa sarar (YouTube tarzı art arda sarma). */
+    private void skipTap(int dir) {
+        if (!canSeek()) return;
+        seekBy(dir * seekStepMs());
+        lastSkipAt = SystemClock.uptimeMillis();
+        lastSkipDir = dir;
+        flash((dir < 0 ? "−" : "+") + (seekStepMs() / 1000) + " sn");
     }
 
     // ------------------------------------------------------------------ kontrol görünürlüğü
@@ -956,7 +989,7 @@ public class PlayerActivity extends AppCompatActivity {
 
     private void updateProgressUi() {
         if (player == null || current == null) return;
-        if (isLive()) {
+        if (isLive() && !canSeek()) {
             if (xtreamLive()) updateEpgProgress();
             return;
         }
@@ -998,7 +1031,7 @@ public class PlayerActivity extends AppCompatActivity {
             if (isFinishing() || isDestroyed() || item != current) return; // kanal değişmişse eski cevabı at
             epgList = list;
             renderEpg();
-            if (panelMode == PANEL_EPG && !showingArchive) fillEpgPanel();
+            if (panelMode == PANEL_EPG) fillEpgPanel();
         });
     }
 
@@ -1057,7 +1090,6 @@ public class PlayerActivity extends AppCompatActivity {
         final String icon;
         final boolean current;
         final int index;
-        Runnable action; // tıklanabilir bilgi satırı (arşiv)
 
         Row(String time, String title, String sub, String icon, boolean current, int index) {
             this.time = time;
@@ -1127,12 +1159,8 @@ public class PlayerActivity extends AppCompatActivity {
                 });
             } else {
                 h.logo.setVisibility(View.GONE);
-                if (r.action != null) {
-                    h.root.setOnClickListener(v -> r.action.run());
-                } else {
-                    h.root.setOnClickListener(null);
-                    h.root.setClickable(false);
-                }
+                h.root.setOnClickListener(null);
+                h.root.setClickable(false);
             }
         }
 
@@ -1165,7 +1193,6 @@ public class PlayerActivity extends AppCompatActivity {
     }
 
     private void openPanel(int mode) {
-        showingArchive = false;
         panelMode = mode;
         handler.removeCallbacks(hideRunnable);
         sidePanel.setVisibility(View.VISIBLE);
@@ -1179,7 +1206,6 @@ public class PlayerActivity extends AppCompatActivity {
     }
 
     private void closePanel() {
-        showingArchive = false;
         panelMode = PANEL_NONE;
         sidePanel.setVisibility(View.GONE);
         if (controlsVisible) scheduleHide();
@@ -1188,86 +1214,14 @@ public class PlayerActivity extends AppCompatActivity {
     private void fillEpgPanel() {
         long now = System.currentTimeMillis() / 1000L;
         List<Row> rows = new ArrayList<>();
-        Row archive = new Row("", "⟲  Geçmiş programlar", "Arşivden izle (sağlayıcı destekliyorsa)",
-                null, false, -1);
-        archive.action = this::loadArchive;
-        rows.add(archive);
         for (EpgEntry e : epgList) {
             String time = hm.format(new Date(e.start * 1000L)) + " – " + hm.format(new Date(e.end * 1000L));
             if (e.isNow(now)) time = "ŞİMDİ  " + time;
             rows.add(new Row(time, e.title, e.desc == null ? "" : e.desc, null, e.isNow(now), -1));
         }
         rvPanel.setAdapter(new PanelAdapter(rows, false));
-        tvPanelEmpty.setVisibility(View.GONE);
-    }
-
-    // ------------------------------------------------------------------ geriye dönük izleme
-
-    private boolean showingArchive = false;
-
-    private boolean isCatchUp() {
-        return current != null && current.id.startsWith(CatchUp.ID_PREFIX);
-    }
-
-    private void showArchiveRows(List<Row> rows) {
-        tvPanelTitle.setText("Geçmiş programlar");
-        tvPanelEmpty.setVisibility(View.GONE);
-        rvPanel.setAdapter(new PanelAdapter(rows, false));
-    }
-
-    private void loadArchive() {
-        if (!xtreamLive()) return;
-        showingArchive = true;
-        final StreamItem channel = current;
-        final Account acc = account;
-        List<Row> wait = new ArrayList<>();
-        wait.add(new Row("", "Yükleniyor...", "", null, false, -1));
-        showArchiveRows(wait);
-        new Thread(() -> {
-            List<CatchUp.Program> found = null;
-            String error = "";
-            try {
-                found = XtreamApi.fetchArchive(acc.host, acc.user, acc.pass, channel.id);
-            } catch (Throwable t) {
-                error = Http.friendly(t, acc.user, acc.pass);
-            }
-            final List<CatchUp.Program> list = found;
-            final String err = error;
-            handler.post(() -> {
-                if (isFinishing() || isDestroyed() || channel != current || !showingArchive) return;
-                SimpleDateFormat day = new SimpleDateFormat("dd.MM  HH:mm", Locale.ROOT);
-                List<Row> rows = new ArrayList<>();
-                if (list == null) {
-                    rows.add(new Row("", "Arşiv alınamadı", err, null, false, -1));
-                } else if (list.isEmpty()) {
-                    rows.add(new Row("", "Bu kanal için arşiv yok", "", null, false, -1));
-                } else {
-                    for (CatchUp.Program p : list) {
-                        Row row = new Row(day.format(new Date(p.start * 1000L)), p.title, "", null, false, -1);
-                        row.action = () -> playArchive(channel, p);
-                        rows.add(row);
-                    }
-                }
-                showArchiveRows(rows);
-            });
-        }).start();
-    }
-
-    private void playArchive(StreamItem channel, CatchUp.Program p) {
-        String url = CatchUp.url(account.host, account.user, account.pass, channel.id, p);
-        if (url.isEmpty()) {
-            flash("Bu program için arşiv adresi oluşturulamadı");
-            return;
-        }
-        List<StreamItem> queue = new ArrayList<>();
-        queue.add(new StreamItem(StreamItem.Kind.VOD, CatchUp.ID_PREFIX + channel.id + ":" + p.start,
-                channel.name + " • " + p.title, "", channel.categoryName, channel.icon, "ts", "", url));
-        closePanel();
-        stopPlayback(); // tampon ayarları canlıdan kayda göre yeniden kurulsun
-        PlaybackQueue.set(queue, 0);
-        current = PlaybackQueue.current();
-        startPlayback();
-        showControls(); // konum çubuğu güncellemesi yeniden başlasın
+        tvPanelEmpty.setText("Bu kanal için program bilgisi bulunamadı.");
+        tvPanelEmpty.setVisibility(rows.isEmpty() ? View.VISIBLE : View.GONE);
     }
 
     private void fillListPanel() {
@@ -1305,7 +1259,7 @@ public class PlayerActivity extends AppCompatActivity {
                 .setSingleChoiceItems(labels, checked, (dialog, which) -> {
                     speed = values[which];
                     if (player != null) player.setPlaybackParameters(new PlaybackParameters(speed));
-                    btnSpeed.setColorFilter(speed == 1f ? 0xFFFFFFFF : getResources().getColor(R.color.accent));
+                    btnSpeed.setColorFilter(speed == 1f ? 0xFFFFFFFF : 0xFFFF9F1C);
                     flash("Hız: " + labels[which].split(" ")[0]);
                     dialog.dismiss();
                 })
@@ -1330,12 +1284,133 @@ public class PlayerActivity extends AppCompatActivity {
                     } else {
                         flash("Uyku zamanlayıcı kapatıldı");
                     }
-                    btnSleep.setColorFilter(sleepMinutes > 0 ? getResources().getColor(R.color.accent) : 0xFFFFFFFF);
+                    btnSleep.setColorFilter(sleepMinutes > 0 ? 0xFFFF9F1C : 0xFFFFFFFF);
                     dialog.dismiss();
                 })
                 .create();
         Ui.show(d);
         scheduleHide();
+    }
+
+    private void showSubtitleMenu() {
+        if (player == null) return;
+        final String[] sizes = {"Küçük", "Normal", "Büyük", "Çok büyük"};
+        final String[] items = {
+                "Yayındaki altyazıyı seç",
+                "Altyazı dosyası ekle (.srt / .vtt)…",
+                "Altyazı boyutu: " + sizes[Math.max(0, Math.min(3, Settings.subtitleSize(this)))]
+        };
+        AlertDialog d = new AlertDialog.Builder(this)
+                .setTitle("Altyazı")
+                .setItems(items, (dialog, which) -> {
+                    if (which == 0) {
+                        openTrackDialog(C.TRACK_TYPE_TEXT, "Altyazı");
+                    } else if (which == 1) {
+                        pickSubtitle.launch(new String[]{"*/*"});
+                    } else {
+                        int next = (Settings.subtitleSize(this) + 1) % sizes.length;
+                        Settings.setSubtitleSize(this, next);
+                        applySubtitleSize();
+                        flash("Altyazı boyutu: " + sizes[next]);
+                    }
+                })
+                .create();
+        Ui.show(d);
+        scheduleHide();
+    }
+
+    private void showQualityMenu() {
+        if (player == null) return;
+        final String[] items = {
+                "Video kalitesi seç",
+                audioOnly ? "Yalnızca ses modunu kapat" : "Yalnızca ses modunu aç (görüntü kapalı, veri ve pil tasarrufu)"
+        };
+        AlertDialog d = new AlertDialog.Builder(this)
+                .setTitle("Görüntü")
+                .setItems(items, (dialog, which) -> {
+                    if (which == 0) {
+                        openTrackDialog(C.TRACK_TYPE_VIDEO, "Video kalitesi");
+                    } else {
+                        setAudioOnly(!audioOnly);
+                    }
+                })
+                .create();
+        Ui.show(d);
+        scheduleHide();
+    }
+
+    private void setAudioOnly(boolean on) {
+        if (trackSelector == null) return;
+        audioOnly = on;
+        trackSelector.setParameters(trackSelector.buildUponParameters()
+                .setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, on));
+        flash(on ? "Yalnızca ses modu açık" : "Görüntü açıldı");
+    }
+
+    private void applySubtitleSize() {
+        SubtitleView sv = playerView.getSubtitleView();
+        if (sv == null) return;
+        float[] factor = {0.8f, 1f, 1.35f, 1.8f};
+        sv.setFractionalTextSize(SubtitleView.DEFAULT_TEXT_SIZE_FRACTION
+                * factor[Math.max(0, Math.min(3, Settings.subtitleSize(this)))]);
+    }
+
+    /** Seçilen .srt/.vtt/.ass dosyasını geçerli filme ekler; konum korunur. */
+    private void loadExternalSubtitle(Uri uri) {
+        if (player == null) return;
+        MediaItem cur = player.getCurrentMediaItem();
+        if (cur == null) return;
+        String name = String.valueOf(uri.getLastPathSegment()).toLowerCase(Locale.ROOT);
+        String mime = name.endsWith(".vtt") ? MimeTypes.TEXT_VTT
+                : (name.endsWith(".ass") || name.endsWith(".ssa")) ? MimeTypes.TEXT_SSA
+                : MimeTypes.APPLICATION_SUBRIP;
+        MediaItem.SubtitleConfiguration sub = new MediaItem.SubtitleConfiguration.Builder(uri)
+                .setMimeType(mime)
+                .setLanguage("tr")
+                .setLabel("Harici altyazı")
+                .setSelectionFlags(C.SELECTION_FLAG_DEFAULT)
+                .build();
+        long pos = player.getCurrentPosition();
+        boolean play = player.getPlayWhenReady();
+        player.setMediaItem(cur.buildUpon().setSubtitleConfigurations(Collections.singletonList(sub)).build(), pos);
+        player.prepare();
+        player.setPlayWhenReady(play);
+        flash("Altyazı yüklendi");
+    }
+
+    // ------------------------------------------------------------------ giriş atla / sonraki bölüm
+
+    private void updateSkipButton() {
+        if (btnSkip == null) return;
+        int mode = 0;
+        if (player != null && current != null && !locked && !inPip && current.kind == StreamItem.Kind.SERIES) {
+            long dur = player.getDuration();
+            long pos = player.getCurrentPosition();
+            if (dur != C.TIME_UNSET && dur > 0) {
+                if (PlaybackQueue.hasNextNoWrap() && dur - pos <= 25_000L && pos > dur / 2) {
+                    mode = 2;
+                } else if (!introDismissed && dur > 8 * 60_000L && pos >= 8_000L && pos < 4 * 60_000L) {
+                    mode = 1;
+                }
+            }
+        }
+        if (mode != skipMode) {
+            skipMode = mode;
+            btnSkip.setText(mode == 2 ? "Sonraki bölüm  ⏭" : "Girişi atla  ⏭");
+            btnSkip.setVisibility(mode == 0 ? View.GONE : View.VISIBLE);
+        }
+    }
+
+    private void onSkipClicked() {
+        if (skipMode == 2) {
+            ResumeStore.markDone(this, resumeKey());
+            if (PlaybackQueue.moveNoWrap()) loadCurrent();
+        } else if (skipMode == 1) {
+            introDismissed = true;
+            seekBy(INTRO_SKIP_MS);
+            skipMode = 0;
+            btnSkip.setVisibility(View.GONE);
+        }
     }
 
     private void openTrackDialog(int type, String label) {
@@ -1376,7 +1451,20 @@ public class PlayerActivity extends AppCompatActivity {
             }
 
             @Override
+            public boolean onSingleTapUp(MotionEvent e) {
+                // Çift dokunuştan hemen sonraki tek dokunuşlar da sarmaya devam eder
+                if (locked || !canSeek() || lastSkipDir == 0) return false;
+                if (SystemClock.uptimeMillis() - lastSkipAt > RAPID_TAP_WINDOW_MS) return false;
+                int dir = e.getX() < playerRoot.getWidth() / 2f ? -1 : 1;
+                if (dir != lastSkipDir) return false;
+                skipTap(dir);
+                return true;
+            }
+
+            @Override
             public boolean onSingleTapConfirmed(MotionEvent e) {
+                // Art arda sarma sırasında denetimleri açıp kapatma
+                if (SystemClock.uptimeMillis() - lastSkipAt < 900L) return true;
                 onRootTap();
                 return true;
             }
@@ -1388,17 +1476,32 @@ public class PlayerActivity extends AppCompatActivity {
 
             @Override
             public boolean onDoubleTap(MotionEvent e) {
-                if (locked || isLive()) return false;
+                if (locked || !canSeek()) return false;
                 boolean left = e.getX() < playerRoot.getWidth() / 2f;
-                seekBy(left ? -SEEK_STEP_MS : SEEK_STEP_MS);
-                flash(left ? "−10 sn" : "+10 sn");
+                skipTap(left ? -1 : 1);
                 return true;
             }
 
             @Override
             public boolean onScroll(MotionEvent e1, MotionEvent e2, float dx, float dy) {
                 if (locked || e1 == null || panelMode != PANEL_NONE) return false;
-                if (Math.abs(dy) < Math.abs(dx)) return false;
+                if (Math.abs(dy) < Math.abs(dx)) {
+                    // Yana kaydırma: filmde/dizide sar (bırakınca uygulanır)
+                    if (!canSeek() || player == null) return false;
+                    long dur = player.getDuration();
+                    if (dur == C.TIME_UNSET || dur <= 0) return false;
+                    if (!swipeSeeking) {
+                        swipeSeeking = true;
+                        swipeTargetMs = player.getCurrentPosition();
+                    }
+                    float w = Math.max(1f, playerRoot.getWidth());
+                    long range = Math.min(180_000L, Math.max(60_000L, dur / 10L)); // ekran genişliği ≈ 1–3 dk
+                    long before = player.getCurrentPosition();
+                    swipeTargetMs = Math.max(0L, Math.min(dur - 1000L, swipeTargetMs - (long) (dx / w * range)));
+                    long delta = swipeTargetMs - before;
+                    flash(formatTime(swipeTargetMs) + "  (" + (delta < 0 ? "−" : "+") + Math.abs(delta / 1000) + " sn)");
+                    return true;
+                }
                 float h = Math.max(1f, playerRoot.getHeight());
                 if (e1.getX() < playerRoot.getWidth() / 2f) {
                     adjustBrightness(dy / (h * 0.8f));
@@ -1410,6 +1513,14 @@ public class PlayerActivity extends AppCompatActivity {
         });
         playerRoot.setOnTouchListener((v, e) -> {
             gd.onTouchEvent(e);
+            int act = e.getActionMasked();
+            if ((act == MotionEvent.ACTION_UP || act == MotionEvent.ACTION_CANCEL) && swipeSeeking) {
+                swipeSeeking = false;
+                if (player != null && act == MotionEvent.ACTION_UP) {
+                    player.seekTo(swipeTargetMs); // kaydırma bırakılınca tek seferde sar
+                    updateProgressUi();
+                }
+            }
             return true;
         });
     }
@@ -1450,17 +1561,18 @@ public class PlayerActivity extends AppCompatActivity {
     @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
         int k = event.getKeyCode();
-        boolean down = event.getAction() == KeyEvent.ACTION_DOWN;
+        if (skipMode != 0 && !locked && !controlsVisible
+                    && (k == KeyEvent.KEYCODE_DPAD_CENTER || k == KeyEvent.KEYCODE_ENTER)) {
+                onSkipClicked(); // kumandada OK: «Girişi atla / Sonraki bölüm»
+                return true;
+            }
+                boolean down = event.getAction() == KeyEvent.ACTION_DOWN;
 
         if (locked) {
             if (down && (k == KeyEvent.KEYCODE_DPAD_CENTER || k == KeyEvent.KEYCODE_ENTER)) {
                 setLocked(false);
             }
-            // geri: kilit uyarısı; ses tuşları kilitliyken de çalışsın
-            if (k == KeyEvent.KEYCODE_BACK || k == KeyEvent.KEYCODE_VOLUME_UP
-                    || k == KeyEvent.KEYCODE_VOLUME_DOWN || k == KeyEvent.KEYCODE_VOLUME_MUTE) {
-                return super.dispatchKeyEvent(event);
-            }
+            if (k == KeyEvent.KEYCODE_BACK) return super.dispatchKeyEvent(event); // geri: kilit uyarısı
             return true; // diğer tuşlar yutulur
         }
 
@@ -1477,18 +1589,9 @@ public class PlayerActivity extends AppCompatActivity {
                 zap(-1);
                 return true;
             }
-            if (k == KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE || k == KeyEvent.KEYCODE_SPACE) {
+            if (k == KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE || k == KeyEvent.KEYCODE_SPACE
+                    || k == KeyEvent.KEYCODE_MEDIA_PLAY || k == KeyEvent.KEYCODE_MEDIA_PAUSE) {
                 togglePlay();
-                return true;
-            }
-            // Ayrı «Oynat» ve «Duraklat» tuşları yalnızca kendi işini yapsın
-            if (k == KeyEvent.KEYCODE_MEDIA_PLAY) {
-                if (player != null && (!player.getPlayWhenReady()
-                        || player.getPlaybackState() == Player.STATE_ENDED)) togglePlay();
-                return true;
-            }
-            if (k == KeyEvent.KEYCODE_MEDIA_PAUSE) {
-                if (player != null) player.pause();
                 return true;
             }
             if (k >= KeyEvent.KEYCODE_0 && k <= KeyEvent.KEYCODE_9 && PlaybackQueue.size() > 1) {
@@ -1508,14 +1611,14 @@ public class PlayerActivity extends AppCompatActivity {
                     zap(1);
                     return true;
                 }
-                if (!isLive() && k == KeyEvent.KEYCODE_DPAD_LEFT) {
-                    seekBy(-SEEK_STEP_MS);
-                    flash("−10 sn");
+                if (canSeek() && k == KeyEvent.KEYCODE_DPAD_LEFT) {
+                    seekBy(-seekStepMs());
+                    flash("−" + (seekStepMs() / 1000) + " sn");
                     return true;
                 }
-                if (!isLive() && k == KeyEvent.KEYCODE_DPAD_RIGHT) {
-                    seekBy(SEEK_STEP_MS);
-                    flash("+10 sn");
+                if (canSeek() && k == KeyEvent.KEYCODE_DPAD_RIGHT) {
+                    seekBy(seekStepMs());
+                    flash("+" + (seekStepMs() / 1000) + " sn");
                     return true;
                 }
                 if (k == KeyEvent.KEYCODE_DPAD_UP || k == KeyEvent.KEYCODE_DPAD_DOWN
@@ -1537,7 +1640,7 @@ public class PlayerActivity extends AppCompatActivity {
     }
 
     private void saveResume() {
-        if (player == null || current == null || current.kind == StreamItem.Kind.LIVE || isCatchUp()) return;
+        if (player == null || current == null || current.kind == StreamItem.Kind.LIVE) return;
         long dur = player.getDuration();
         long pos = player.getCurrentPosition();
         if (dur == C.TIME_UNSET || dur <= 0) return;

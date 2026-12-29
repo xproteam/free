@@ -134,9 +134,8 @@ public final class ProfileStore {
             else keep.add(p);
         }
         if (removed == null) return;
-        // Anahtar ham M3U dosyasından hesaplanır: önce önbellek, sonra dosya silinmeli
-        CacheStore.clear(c, Account.cacheKeyFor(c, removed));
         Account.deleteRaw(c, id);
+        CacheStore.clear(c, Account.cacheKeyFor(c, removed));
         String active = sp(c).getString(KEY_ACTIVE, "");
         String nextActive = active.equals(id) ? (keep.isEmpty() ? "" : keep.get(0).id) : active;
         save(c, keep, nextActive);

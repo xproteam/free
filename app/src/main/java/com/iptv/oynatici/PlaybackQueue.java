@@ -77,4 +77,9 @@ public final class PlaybackQueue {
         prevIndex = old;
         return true;
     }
+
+    /** Sonda dönmeden bir sonraki öğe var mı? (dizide sonraki bölüm) */
+    public static synchronized boolean hasNextNoWrap() {
+        return index + 1 < items.size();
+    }
 }

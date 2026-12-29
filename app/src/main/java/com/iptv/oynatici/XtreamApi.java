@@ -234,9 +234,6 @@ public final class XtreamApi {
             }
             throw new IOException(first.isEmpty() ? "Listeler alınamadı." : first);
         }
-        bundle.liveFailed = !ok[0];
-        bundle.vodFailed = !ok[1];
-        bundle.seriesFailed = !ok[2];
         List<String> failed = new ArrayList<>();
         if (!ok[0]) failed.add("Canlı TV");
         if (!ok[1]) failed.add("Filmler");
@@ -365,7 +362,6 @@ public final class XtreamApi {
         }
         String streamId = "", seriesId = "", name = "", title = "", icon = "", cover = "";
         String catId = "", ext = "", rating = "", rating5 = "";
-        String added = "", modified = "";
 
         reader.beginObject();
         while (reader.hasNext()) {
@@ -385,8 +381,6 @@ public final class XtreamApi {
                 case "container_extension": ext = readScalar(reader); break;
                 case "rating": rating = readScalar(reader); break;
                 case "rating_5based": rating5 = readScalar(reader); break;
-                case "added": added = readScalar(reader); break;
-                case "last_modified": modified = readScalar(reader); break;
                 default: reader.skipValue(); break;
             }
         }
@@ -402,12 +396,10 @@ public final class XtreamApi {
         String catTitle = catMap.containsKey(catId) ? catMap.get(catId)
                 : (catId.isEmpty() ? "Genel" : "Grup " + catId);
 
-        StreamItem item = new StreamItem(kind, id,
+        return new StreamItem(kind, id,
                 finalName.isEmpty() ? ("İçerik #" + id) : finalName,
                 CacheStore.share(pool, catId), catTitle, finalIcon,
                 CacheStore.share(pool, ext), CacheStore.share(pool, finalRating), "");
-        item.added = parseLongSafe((!modified.isEmpty() ? modified : added).trim());
-        return item;
     }
 
     // ------------------------------------------------------------------ M3U
@@ -734,34 +726,6 @@ public final class XtreamApi {
             c.disconnect();
         }
         return out;
-    }
-
-    /** Kanalın arşivden izlenebilen geçmiş programları, en yeni başta. */
-    static List<CatchUp.Program> fetchArchive(String host, String user, String pass, String streamId)
-            throws IOException {
-        HttpURLConnection c = Http.open(
-                apiUrl(host, user, pass, "get_simple_data_table", "stream_id=" + urlEncode(streamId)),
-                CONNECT_MS, 30_000);
-        List<CatchUp.Program> out = new ArrayList<>();
-        try {
-            JSONObject root = new JSONObject(Http.readString(c, 12_000_000).trim());
-            JSONArray list = root.optJSONArray("epg_listings");
-            if (list == null) return out;
-            long now = System.currentTimeMillis() / 1000L;
-            for (int i = 0; i < list.length(); i++) {
-                JSONObject o = list.optJSONObject(i);
-                if (o == null || !"1".equals(o.optString("has_archive"))) continue;
-                long start = parseLongSafe(cleanStr(o.optString("start_timestamp", "")));
-                long end = parseLongSafe(cleanStr(o.optString("stop_timestamp", "")));
-                String title = decodeEpgText(cleanStr(o.optString("title", "")));
-                if (title.isEmpty() || start <= 0 || end <= start || end > now) continue;
-                out.add(new CatchUp.Program(start, end, cleanStr(o.optString("start", "")), title));
-            }
-        } catch (JSONException e) {
-            throw new IOException("Arşiv bilgisi okunamadı.");
-        }
-        java.util.Collections.sort(out, (a, b) -> Long.compare(b.start, a.start));
-        return out.size() > 300 ? new ArrayList<>(out.subList(0, 300)) : out;
     }
 
     private static long parseLongSafe(String s) {
