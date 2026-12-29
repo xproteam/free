@@ -10,6 +10,8 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
 
     steps:
       - uses: actions/checkout@v5
@@ -26,7 +28,18 @@ jobs:
       - name: Gradlew izni ver
         run: chmod +x gradlew
 
+      - name: İmza anahtarını hazırla
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/kaplan.keystore"
+            echo "KEYSTORE_FILE=$RUNNER_TEMP/kaplan.keystore" >> "$GITHUB_ENV"
+          fi
+
       - name: Build Debug APK
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
         run: ./gradlew assembleDebug --stacktrace
 
       - name: Upload Debug APK
@@ -35,3 +48,12 @@ jobs:
           name: app-debug
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
+
+      - name: Sürümü yayınla
+        if: env.KEYSTORE_FILE != '' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VER=$(sed -n 's/.*versionName "\(.*\)".*/\1/p' app/build.gradle)
+          APK=app/build/outputs/apk/debug/app-debug.apk
+          gh release create "v$VER" "$APK" --title "v$VER" --latest || gh release upload "v$VER" "$APK" --clobber
