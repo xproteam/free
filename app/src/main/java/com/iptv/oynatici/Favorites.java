@@ -2,9 +2,16 @@ package com.iptv.oynatici;
 
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.text.TextUtils;
 
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -77,9 +84,51 @@ public final class Favorites {
             set.add(val);
             nowFav = true;
         }
+        List<String> order = loadOrder();
+        order.remove(keyOf(item));
+        if (nowFav) order.add(keyOf(item));
+        saveOrder(order);
         version++;
         persist();
         return nowFav;
+    }
+
+    // ---- kullanıcının belirlediği favori sırası
+    private static final String KEY_ORDER = "order";
+
+    private static String keyOf(StreamItem item) {
+        return item.directUrl.isEmpty() ? item.kind.name() + "|" + item.id : "u|" + item.directUrl;
+    }
+
+    private List<String> loadOrder() {
+        String s = sp.getString(KEY_ORDER, "");
+        return s.isEmpty() ? new ArrayList<String>() : new ArrayList<>(Arrays.asList(s.split("\n")));
+    }
+
+    private void saveOrder(List<String> order) {
+        sp.edit().putString(KEY_ORDER, TextUtils.join("\n", order)).apply();
+    }
+
+    /** Verilen öğeler bu sırayla başa alınır; listede olmayanların sırası korunur. */
+    public synchronized void setOrder(List<StreamItem> visible) {
+        LinkedHashSet<String> out = new LinkedHashSet<>();
+        for (StreamItem it : visible) out.add(keyOf(it));
+        out.addAll(loadOrder());
+        saveOrder(new ArrayList<>(out));
+        version++;
+    }
+
+    /** Sırası kayıtlı olmayanlar sonda, eski sıralarıyla kalır. */
+    synchronized void sortByOrder(List<StreamItem> items) {
+        List<String> order = loadOrder();
+        if (order.isEmpty()) return;
+        final Map<String, Integer> rank = new HashMap<>();
+        for (int i = 0; i < order.size(); i++) rank.put(order.get(i), i);
+        Collections.sort(items, (a, b) -> {
+            Integer x = rank.get(keyOf(a));
+            Integer y = rank.get(keyOf(b));
+            return Integer.compare(x == null ? Integer.MAX_VALUE : x, y == null ? Integer.MAX_VALUE : y);
+        });
     }
 
     private void persist() {

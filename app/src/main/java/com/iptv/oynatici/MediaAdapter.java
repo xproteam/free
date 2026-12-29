@@ -36,6 +36,17 @@ public class MediaAdapter extends RecyclerView.Adapter<MediaAdapter.MediaViewHol
 
     private MetaProvider metaProvider;
 
+    /** Ayarlanırsa basılı tutma favoriyi doğrudan değiştirmek yerine menü açar. */
+    public interface LongPressListener {
+        void onItemLongPress(StreamItem item);
+    }
+
+    private LongPressListener longPressListener;
+
+    void setLongPressListener(LongPressListener l) {
+        this.longPressListener = l;
+    }
+
     public void setMetaProvider(MetaProvider p) {
         this.metaProvider = p;
     }
@@ -102,7 +113,7 @@ public class MediaAdapter extends RecyclerView.Adapter<MediaAdapter.MediaViewHol
             boolean row = style == STYLE_ROW;
             holder.tvFav.setText(fav ? "♥" : (row ? "☆" : "♡"));
             holder.tvFav.setTextColor(fav ? (row ? 0xFFD9B44A : 0xFFE0687A)
-                    : (row ? 0xFF8B8399 : 0xFFFFFFFF));
+                    : (row ? 0xFF7F8DA6 : 0xFFFFFFFF));
         }
 
         holder.itemView.setOnClickListener(v -> {
@@ -114,6 +125,10 @@ public class MediaAdapter extends RecyclerView.Adapter<MediaAdapter.MediaViewHol
         holder.tvFav.setFocusable(!tvMode);
         holder.itemView.setOnLongClickListener(v -> {
             if (favorites == null || listener == null) return false;
+            if (longPressListener != null) {
+                longPressListener.onItemLongPress(item);
+                return true;
+            }
             listener.onFavoriteToggle(item);
             int pos = holder.getBindingAdapterPosition();
             if (pos != RecyclerView.NO_POSITION && pos < items.size() && items.get(pos) == item) {

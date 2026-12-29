@@ -84,6 +84,63 @@ public final class Settings {
         sp(c).edit().putBoolean("preview_mobile", v).apply();
     }
 
+    /** Oynatıcıda en son seçilen en-boy oranı. */
+    public static int resizeMode(Context c) {
+        return sp(c).getInt("resize_mode", 0);
+    }
+
+    public static void setResizeMode(Context c, int v) {
+        sp(c).edit().putInt("resize_mode", v).apply();
+    }
+
+    /** 0 = Turuncu, 1 = Mavi, 2 = Yeşil, 3 = Mor. */
+    public static int themeColor(Context c) {
+        // attachBaseContext içinde de çağrılır: bu aşamada getApplicationContext() boş olabilir
+        return c.getSharedPreferences(PREF, Context.MODE_PRIVATE).getInt("theme_color", 0);
+    }
+
+    public static void setThemeColor(Context c, int v) {
+        sp(c).edit().putInt("theme_color", v).apply();
+    }
+
+    /** Canlı TV önizleme boyutu: 0 Küçük, 1 Orta, 2 Büyük. */
+    public static int previewSize(Context c) {
+        return Math.max(0, Math.min(2, sp(c).getInt("preview_size", 1)));
+    }
+
+    public static void setPreviewSize(Context c, int v) {
+        sp(c).edit().putInt("preview_size", v).apply();
+    }
+
+    /** 0 Küçük, 1 Normal, 2 Büyük, 3 Çok büyük. */
+    public static int textSize(Context c) {
+        // attachBaseContext içinde de çağrılır
+        return Math.max(0, Math.min(3, c.getSharedPreferences(PREF, Context.MODE_PRIVATE).getInt("text_size", 1)));
+    }
+
+    public static void setTextSize(Context c, int v) {
+        sp(c).edit().putInt("text_size", v).apply();
+    }
+
+    static final int[] SEEK_SECONDS = {10, 30, 60};
+
+    public static int seekStep(Context c) {
+        return Math.max(0, Math.min(SEEK_SECONDS.length - 1, sp(c).getInt("seek_step", 0)));
+    }
+
+    public static void setSeekStep(Context c, int v) {
+        sp(c).edit().putInt("seek_step", v).apply();
+    }
+
+    /** 0 kapalı, 1-3 artan ses yükseltme. */
+    public static int volumeBoost(Context c) {
+        return Math.max(0, Math.min(3, sp(c).getInt("volume_boost", 0)));
+    }
+
+    public static void setVolumeBoost(Context c, int v) {
+        sp(c).edit().putInt("volume_boost", v).apply();
+    }
+
     // ---- Açılış sayfası ve sıralama
 
     /** Uygulama açılınca otomatik gidilecek sayfa: 0 Ana ekran, 1 Canlı TV, 2 Filmler, 3 Diziler, 4 Favoriler, 5 Son izlenenler. */
@@ -102,34 +159,5 @@ public final class Settings {
 
     public static void setSortMode(Context c, String mode, int v) {
         sp(c).edit().putInt("sort_" + mode, v).apply();
-    }
-
-    // ---- Sarma ve altyazı
-
-    /** İleri/geri sarma adımı (saniye): 10, 15, 30 veya 60. */
-    public static int seekStepSec(Context c) {
-        return sp(c).getInt("seek_step", 10);
-    }
-
-    public static void setSeekStepSec(Context c, int v) {
-        sp(c).edit().putInt("seek_step", v).apply();
-    }
-
-    /** Hızlı sarma: en yakın anahtar kareye atlar (büyük 4K dosyalarda anında); kapalıysa tam kare (yavaş, kesin). */
-    public static boolean fastSeek(Context c) {
-        return sp(c).getBoolean("fast_seek", true);
-    }
-
-    public static void setFastSeek(Context c, boolean v) {
-        sp(c).edit().putBoolean("fast_seek", v).apply();
-    }
-
-    /** 0 küçük, 1 normal, 2 büyük, 3 çok büyük. */
-    public static int subtitleSize(Context c) {
-        return sp(c).getInt("subtitle_size", 1);
-    }
-
-    public static void setSubtitleSize(Context c, int v) {
-        sp(c).edit().putInt("subtitle_size", v).apply();
     }
 }

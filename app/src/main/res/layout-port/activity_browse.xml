@@ -46,25 +46,46 @@
     </LinearLayout>
 
     <!-- Arama -->
-    <EditText
-        android:id="@+id/etSearch"
+    <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="44dp"
+        android:layout_height="wrap_content"
         android:layout_marginStart="12dp"
         android:layout_marginEnd="12dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+    <EditText
+        android:id="@+id/etSearch"
+        android:layout_width="0dp"
+        android:layout_weight="1"
+        android:layout_height="44dp"
         android:background="@drawable/bg_search_field"
         android:drawableStart="@drawable/ic_search"
         android:drawablePadding="8dp"
-        android:drawableTint="#A39BB0"
+        android:drawableTint="#9AA8C0"
         android:paddingStart="12dp"
         android:paddingEnd="12dp"
         android:hint="Ara..."
         android:textColor="#FFFFFF"
-        android:textColorHint="#756D85"
+        android:textColorHint="#6B7992"
         android:textSize="14sp"
         android:inputType="text"
         android:imeOptions="actionSearch"
         android:singleLine="true" />
+
+        <TextView
+            android:id="@+id/btnVoice"
+            android:layout_width="44dp"
+            android:layout_height="44dp"
+            android:layout_marginStart="6dp"
+            android:gravity="center"
+            android:text="🎤"
+            android:textSize="16sp"
+            android:contentDescription="Sesli arama"
+            android:background="@drawable/bg_button_soft"
+            android:clickable="true"
+            android:focusable="true" />
+    </LinearLayout>
 
     <!-- Kategori seçici + sıralama -->
     <LinearLayout
@@ -124,10 +145,13 @@
         android:layout_height="wrap_content"
         android:orientation="horizontal"
         android:padding="10dp"
-        android:background="#120F1A"
+        android:background="@drawable/bg_preview_pane"
+        android:layout_margin="6dp"
         android:visibility="gone">
 
         <com.iptv.oynatici.PreviewFrame
+                android:addStatesFromChildren="true"
+                android:foreground="@drawable/fg_preview"
             android:layout_width="190dp"
             android:layout_height="wrap_content"
             android:background="#000000">
@@ -162,7 +186,20 @@
                 android:text="Önizlemek için bir kanal seç"
                 android:textColor="@color/text_secondary"
                 android:textSize="11sp" />
-        </com.iptv.oynatici.PreviewFrame>
+        <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="bottom|end"
+                    android:layout_margin="6dp"
+                    android:paddingStart="8dp"
+                    android:paddingEnd="8dp"
+                    android:paddingTop="2dp"
+                    android:paddingBottom="2dp"
+                    android:background="#99000000"
+                    android:text="⤢ Büyüt"
+                    android:textColor="#FFFFFF"
+                    android:textSize="11sp" />
+            </com.iptv.oynatici.PreviewFrame>
 
         <LinearLayout
             android:layout_width="0dp"
@@ -173,12 +210,12 @@
 
             <TextView
                 android:id="@+id/tvPreviewTitle"
+            android:maxLines="4"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:textColor="@color/text_primary"
                 android:textSize="14sp"
                 android:textStyle="bold"
-                android:maxLines="2"
                 android:ellipsize="end" />
 
             <TextView
@@ -208,30 +245,15 @@
                 android:orientation="horizontal">
 
                 <TextView
-                    android:id="@+id/btnPreviewFull"
-                    android:layout_width="0dp"
-                    android:layout_height="36dp"
-                    android:layout_weight="1"
-                    android:gravity="center"
-                    android:text="⤢  TAM EKRAN"
-                    android:textColor="@color/btn_primary_text"
-                    android:textSize="12sp"
-                    android:textStyle="bold"
-                    android:background="@drawable/bg_login_button"
-                    android:clickable="true"
-                    android:focusable="true" />
-
-                <TextView
                     android:id="@+id/btnPreviewFav"
-                    android:layout_width="wrap_content"
+                    android:layout_width="match_parent"
                     android:layout_height="36dp"
-                    android:layout_marginStart="6dp"
                     android:gravity="center"
                     android:paddingStart="14dp"
                     android:paddingEnd="14dp"
-                    android:text="♡"
+                    android:text="♡  Favorilere ekle"
                     android:textColor="@color/text_primary"
-                    android:textSize="16sp"
+                    android:textSize="13sp"
                     android:background="@drawable/bg_button_soft"
                     android:clickable="true"
                     android:focusable="true" />

@@ -344,7 +344,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="4dp"
                     android:text="Favoriler"
-                    android:textColor="#F4EFE8"
+                    android:textColor="#F1F5FB"
                     android:textSize="12sp" />
             </LinearLayout>
 
@@ -372,7 +372,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="4dp"
                     android:text="Ayarlar"
-                    android:textColor="#F4EFE8"
+                    android:textColor="#F1F5FB"
                     android:textSize="12sp" />
             </LinearLayout>
 
@@ -400,7 +400,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="4dp"
                     android:text="Listeler"
-                    android:textColor="#F4EFE8"
+                    android:textColor="#F1F5FB"
                     android:textSize="12sp" />
             </LinearLayout>
     </LinearLayout>
@@ -411,6 +411,16 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="8dp"
         android:orientation="vertical">
+
+        <TextClock
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:format12Hour="HH:mm"
+            android:format24Hour="HH:mm"
+            android:textColor="#FFFFFF"
+            android:textSize="14sp"
+            android:textStyle="bold"
+            android:layout_gravity="end" />
 
         <TextView
             android:id="@+id/tvAccount"
@@ -449,7 +459,7 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="v6.10"
+                android:text="v6.9.1"
                 android:textColor="#80FFFFFF"
                 android:textSize="10sp" />
         </LinearLayout>

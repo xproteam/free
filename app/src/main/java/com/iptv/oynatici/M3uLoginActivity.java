@@ -89,7 +89,10 @@ public class M3uLoginActivity extends BaseActivity {
                     return;
                 }
                 try {
-                    Account.writeRaw(this, profileId, raw);
+                    // Metin değişmediyse dosyaya dokunma: dosya tarihi değişirse favoriler ve geçmiş kaybolur
+                    if (!raw.equals(Account.readRaw(this, profileId, MAX_PREFILL_CHARS))) {
+                        Account.writeRaw(this, profileId, raw);
+                    }
                 } catch (IOException e) {
                     Toast.makeText(this, "Liste kaydedilemedi: " + e.getMessage(), Toast.LENGTH_LONG).show();
                     return;

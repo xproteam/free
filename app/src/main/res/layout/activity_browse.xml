@@ -48,7 +48,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginEnd="12dp"
-            android:textColor="#A39BB0"
+            android:textColor="#9AA8C0"
             android:textSize="12sp" />
 
         <TextView
@@ -72,16 +72,29 @@
             android:background="@drawable/bg_search_field"
             android:drawableStart="@drawable/ic_search"
             android:drawablePadding="8dp"
-            android:drawableTint="#A39BB0"
+            android:drawableTint="#9AA8C0"
             android:paddingStart="10dp"
             android:paddingEnd="10dp"
             android:hint="Ara..."
             android:textColor="#FFFFFF"
-            android:textColorHint="#756D85"
+            android:textColorHint="#6B7992"
             android:textSize="13sp"
             android:inputType="text"
             android:imeOptions="actionSearch"
             android:singleLine="true" />
+
+        <TextView
+            android:id="@+id/btnVoice"
+            android:layout_width="44dp"
+            android:layout_height="38dp"
+            android:layout_marginStart="6dp"
+            android:gravity="center"
+            android:text="🎤"
+            android:textSize="16sp"
+            android:contentDescription="Sesli arama"
+            android:background="@drawable/bg_button_soft"
+            android:clickable="true"
+            android:focusable="true" />
     </LinearLayout>
 
     <ProgressBar
@@ -104,7 +117,7 @@
             android:layout_width="@dimen/sidebar_width"
             android:layout_height="match_parent"
             android:orientation="vertical"
-            android:background="#120F1A">
+            android:background="#0E1524">
 
             <EditText
                 android:id="@+id/etCatSearch"
@@ -114,12 +127,12 @@
                 android:background="@drawable/bg_search_field"
                 android:drawableStart="@drawable/ic_search"
                 android:drawablePadding="8dp"
-                android:drawableTint="#756D85"
+                android:drawableTint="#6B7992"
                 android:paddingStart="10dp"
                 android:paddingEnd="8dp"
                 android:hint="Kategorilerde ara"
                 android:textColor="#FFFFFF"
-                android:textColorHint="#756D85"
+                android:textColorHint="#6B7992"
                 android:textSize="12sp"
                 android:inputType="text"
                 android:singleLine="true" />
@@ -151,7 +164,7 @@
                 android:layout_gravity="center"
                 android:gravity="center"
                 android:padding="20dp"
-                android:textColor="#A39BB0"
+                android:textColor="#9AA8C0"
                 android:textSize="14sp"
                 android:visibility="gone" />
         </FrameLayout>
@@ -162,10 +175,13 @@
             android:layout_height="match_parent"
             android:orientation="vertical"
             android:padding="10dp"
-            android:background="#120F1A"
+            android:background="@drawable/bg_preview_pane"
+        android:layout_margin="6dp"
             android:visibility="gone">
 
             <com.iptv.oynatici.PreviewFrame
+                android:addStatesFromChildren="true"
+                android:foreground="@drawable/fg_preview"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:background="#000000">
@@ -200,17 +216,30 @@
                     android:text="Önizlemek için bir kanal seç"
                     android:textColor="@color/text_secondary"
                     android:textSize="12sp" />
+            <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="bottom|end"
+                    android:layout_margin="6dp"
+                    android:paddingStart="8dp"
+                    android:paddingEnd="8dp"
+                    android:paddingTop="2dp"
+                    android:paddingBottom="2dp"
+                    android:background="#99000000"
+                    android:text="⤢ Büyüt"
+                    android:textColor="#FFFFFF"
+                    android:textSize="11sp" />
             </com.iptv.oynatici.PreviewFrame>
 
             <TextView
                 android:id="@+id/tvPreviewTitle"
+            android:maxLines="4"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="10dp"
                 android:textColor="@color/text_primary"
                 android:textSize="16sp"
                 android:textStyle="bold"
-                android:maxLines="2"
                 android:ellipsize="end" />
 
             <TextView
@@ -241,30 +270,15 @@
                 android:gravity="center_vertical">
 
                 <TextView
-                    android:id="@+id/btnPreviewFull"
-                    android:layout_width="0dp"
-                    android:layout_height="44dp"
-                    android:layout_weight="1"
-                    android:gravity="center"
-                    android:text="⤢  TAM EKRAN"
-                    android:textColor="@color/btn_primary_text"
-                    android:textSize="13sp"
-                    android:textStyle="bold"
-                    android:background="@drawable/bg_login_button"
-                    android:clickable="true"
-                    android:focusable="true" />
-
-                <TextView
                     android:id="@+id/btnPreviewFav"
-                    android:layout_width="wrap_content"
+                    android:layout_width="match_parent"
                     android:layout_height="44dp"
-                    android:layout_marginStart="8dp"
                     android:gravity="center"
                     android:paddingStart="16dp"
                     android:paddingEnd="16dp"
-                    android:text="♡"
+                    android:text="♡  Favorilere ekle"
                     android:textColor="@color/text_primary"
-                    android:textSize="18sp"
+                    android:textSize="13sp"
                     android:background="@drawable/bg_button_soft"
                     android:clickable="true"
                     android:focusable="true" />

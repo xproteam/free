@@ -22,8 +22,6 @@ public class XtreamLoginActivity extends BaseActivity {
     /** Doluysa o profil düzenlenir; boşsa yeni liste eklenir. */
     public static final String EXTRA_PROFILE_ID = "profile_id";
     private String editId;
-    private LanSetupServer lan;
-    private androidx.appcompat.app.AlertDialog lanDialog;
 
     private final ExecutorService io = Executors.newSingleThreadExecutor();
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
@@ -74,7 +72,6 @@ public class XtreamLoginActivity extends BaseActivity {
             return false;
         });
         btnSave.setOnClickListener(v -> verifyAndSave());
-        findViewById(R.id.btnPhoneSetup).setOnClickListener(v -> startPhoneSetup());
         btnSaveAnyway.setOnClickListener(v -> {
             String[] f = readFields();
             if (f != null) saveAndFinish(f[0], f[1], f[2]);
@@ -146,69 +143,8 @@ public class XtreamLoginActivity extends BaseActivity {
         finish();
     }
 
-    // ------------------------------------------------------------ telefonla giriş
-
-    private void startPhoneSetup() {
-        String ip = LanSetupServer.localIp();
-        if (ip == null) {
-            Toast.makeText(this, "Wi-Fi bağlantısı bulunamadı. Telefon ve bu cihaz aynı Wi-Fi'de olmalı.",
-                    Toast.LENGTH_LONG).show();
-            return;
-        }
-        stopPhoneSetup();
-        lan = new LanSetupServer((type, host, user, pass, m3u) ->
-                mainHandler.post(() -> onPhoneData(type, host, user, pass, m3u)));
-        if (!lan.start()) {
-            lan = null;
-            Toast.makeText(this, "Yerel sunucu başlatılamadı.", Toast.LENGTH_LONG).show();
-            return;
-        }
-        String msg = "Telefonun bu cihazla aynı Wi-Fi'ye bağlıyken tarayıcıdan şu adresi aç:\n\nhttp://" + ip + ":"
-                + lan.port() + "\n\nKod: " + lan.code()
-                + "\n\nFormu doldurup gönderince bilgiler buraya otomatik gelir. İşin bitince pencereyi kapat.";
-        lanDialog = new androidx.appcompat.app.AlertDialog.Builder(this)
-                .setTitle("Telefonla gir")
-                .setMessage(msg)
-                .setNegativeButton("Kapat", (d, w) -> stopPhoneSetup())
-                .setOnCancelListener(d -> stopPhoneSetup())
-                .create();
-        Ui.show(lanDialog);
-    }
-
-    private void stopPhoneSetup() {
-        if (lan != null) {
-            lan.stop();
-            lan = null;
-        }
-        if (lanDialog != null) {
-            try {
-                lanDialog.dismiss();
-            } catch (RuntimeException ignored) {
-            }
-            lanDialog = null;
-        }
-    }
-
-    private void onPhoneData(String type, String host, String user, String pass, String m3u) {
-        if (isFinishing() || isDestroyed()) return;
-        stopPhoneSetup();
-        if ("m3u".equals(type)) {
-            ProfileStore.upsert(this, new ProfileStore.Profile(ProfileStore.newId(), Account.hostOnly(m3u),
-                    Account.MODE_M3U, "", "", "", m3u));
-            setResult(RESULT_OK, new android.content.Intent().putExtra("refresh", true));
-            finish();
-            return;
-        }
-        etHost.setText(host);
-        etUser.setText(user);
-        etPass.setText(pass);
-        Toast.makeText(this, "Bilgiler telefondan alındı, doğrulanıyor...", Toast.LENGTH_SHORT).show();
-        verifyAndSave();
-    }
-
     @Override
     protected void onDestroy() {
-        stopPhoneSetup();
         super.onDestroy();
         mainHandler.removeCallbacksAndMessages(null);
         io.shutdownNow();

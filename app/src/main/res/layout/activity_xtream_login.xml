@@ -171,19 +171,6 @@
                 android:textSize="12sp"
                 android:textColor="@color/text_primary"
                 android:visibility="gone" />
-            <TextView
-                android:id="@+id/btnPhoneSetup"
-                android:layout_width="match_parent"
-                android:layout_height="44dp"
-                android:layout_marginTop="10dp"
-                android:gravity="center"
-                android:text="📱  Telefonla gir (QR gerekmez)"
-                android:textColor="#FFFFFF"
-                android:textSize="13sp"
-                android:background="@drawable/bg_login_field"
-                android:clickable="true"
-                android:focusable="true" />
-
         </LinearLayout>
         </ScrollView>
 </LinearLayout>

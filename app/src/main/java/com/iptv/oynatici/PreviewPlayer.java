@@ -62,6 +62,53 @@ final class PreviewPlayer {
         this.listener = listener;
     }
 
+    private final Player.Listener playerListener = new Player.Listener() {
+        @Override
+        public void onPlaybackStateChanged(int state) {
+            if (state == Player.STATE_BUFFERING) {
+                listener.onState(true, null);
+            } else if (state == Player.STATE_READY) {
+                listener.onState(false, null);
+            }
+        }
+
+        @Override
+        public void onPlayerError(PlaybackException error) {
+            handleError(error);
+        }
+    };
+
+    /** Tam ekrana geçerken oynatıcıyı kapatmadan bırakır; uygun değilse null. */
+    ExoPlayer handOff() {
+        if (player == null || !PreviewHandoff.healthy(player)) return null;
+        handler.removeCallbacksAndMessages(null);
+        player.removeListener(playerListener);
+        ExoPlayer p = player;
+        player = null;
+        return p;
+    }
+
+    /** Tam ekrandan dönen, çalmakta olan oynatıcıyı devralır. */
+    void adopt(ExoPlayer p, StreamItem item, Account acc) {
+        release();
+        String url = item.resolvePlayUrl(acc.host, acc.user, acc.pass);
+        buildVariants(url, item.kind == StreamItem.Kind.LIVE);
+        variantIndex = 0;
+        MediaItem playing = p.getCurrentMediaItem();
+        if (playing != null && playing.localConfiguration != null) {
+            for (int i = 0; i < variants.size(); i++) {
+                if (variants.get(i).url.equals(playing.localConfiguration.uri.toString())) variantIndex = i;
+            }
+        }
+        retriedNetwork = false;
+        player = p;
+        player.addListener(playerListener);
+        view.setPlayer(null);
+        view.setPlayer(player);
+        player.setPlayWhenReady(true);
+        listener.onState(player.getPlaybackState() == Player.STATE_BUFFERING, null);
+    }
+
     private ExoPlayer ensurePlayer() {
         if (player != null) return player;
 
@@ -72,9 +119,12 @@ final class PreviewPlayer {
                 .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_OFF)
                 .setEnableDecoderFallback(true);
 
+        // Tam ekranla aynı canlı tampon profili: oynatıcı büyürken yeniden kurulmaz
+        int profile = Math.max(0, Math.min(3, Settings.bufferProfile(ctx)));
+        if (profile == 3) profile = Ui.isLowRam(ctx) ? 0 : 1;
+        int[][] t = {{8_000, 30_000, 1_500, 3_000}, {15_000, 50_000, 2_500, 5_000}, {30_000, 90_000, 4_000, 8_000}};
         DefaultLoadControl loadControl = new DefaultLoadControl.Builder()
-                .setBufferDurationsMs(4_000, 20_000, 1_000, 2_500)
-                .setTargetBufferBytes(24 * 1024 * 1024)
+                .setBufferDurationsMs(t[profile][0], t[profile][1], t[profile][2], t[profile][3])
                 .setPrioritizeTimeOverSizeThresholds(false)
                 .setBackBuffer(0, false)
                 .build();
@@ -94,21 +144,7 @@ final class PreviewPlayer {
                 .setUsage(C.USAGE_MEDIA)
                 .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE)
                 .build(), true);
-        player.addListener(new Player.Listener() {
-            @Override
-            public void onPlaybackStateChanged(int state) {
-                if (state == Player.STATE_BUFFERING) {
-                    listener.onState(true, null);
-                } else if (state == Player.STATE_READY) {
-                    listener.onState(false, null);
-                }
-            }
-
-            @Override
-            public void onPlayerError(PlaybackException error) {
-                handleError(error);
-            }
-        });
+        player.addListener(playerListener);
         view.setPlayer(player);
         return player;
     }

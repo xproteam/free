@@ -26,6 +26,10 @@
         android:theme="@style/AppTheme"
         android:usesCleartextTraffic="true">
 
+        <meta-data
+            android:name="com.google.android.gms.cast.framework.OPTIONS_PROVIDER_CLASS_NAME"
+            android:value="com.iptv.oynatici.CastOptionsProvider" />
+
         <!-- Uygulama buradan açılır: «KAPLAN PLAYER» banner'ı, sonra ana ekran -->
         <activity
             android:name=".SplashActivity"

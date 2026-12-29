@@ -44,11 +44,11 @@
 
         <TextView
             android:id="@+id/tvRowTitle"
+            android:maxLines="3"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:textColor="@color/text_primary"
             android:textSize="13sp"
-            android:maxLines="2"
             android:ellipsize="end" />
 
         <TextView

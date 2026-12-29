@@ -212,31 +212,58 @@
 - **Liste ekranı:** arka planda liste hazırlanırken oluşabilecek beklenmedik hata/bellek yetersizliği artık uygulamayı kapatmaz; ekranda «Liste hazırlanamadı (hata türü)» yazar.
 - **Bilinen durum:** v6.7'de bildirilen «Canlı TV / Filmler / Diziler'e girince çökme» için hata metni elimizde yoktu; sebebi doğrulanmadı. v6.8–6.9'da liste ekranı baştan değişti, ancak düzeldiği garanti edilemez. Çökerse rapor otomatik toplanacak.
 
+
 ---
-# v6.10 – oynatıcıda atlatma (sarma) düzeltmeleri ve yeni özellikler
+# v6.9.2 düzeltmeleri
+- Derleme hatası: `MainActivity` içinde `AlertDialog` import'u eksikti.
+- Yapıştırılmış M3U listesi değiştirilmeden kaydedilince favoriler/geçmiş kayboluyordu.
+- Liste silinince yapıştırılmış M3U'nun önbelleği diskte kalıyordu.
+- Kısmi yükleme hatasında alınamayan bölüm boş listeyle üzerine yazılıyordu.
+- Kaynak değişince eski kaynağın kanalı önizlemede açılmaya çalışılabiliyordu.
+- Yetişkin kilidi «Son izlenenler», «Devam et» ve önizlemeyi kapsamıyordu.
+- Uygulamaya geri dönünce seçilen önizleme kanalı eskisiyle değişiyordu.
+- Geçmişten açılan dizi bölümü bitince alakasız bölüm başlayabiliyordu.
+- Xtream bölümüne eklenen favori hiçbir yerde görünmüyordu (kalp gizlendi).
+- Kumandada «Duraklat» tuşu oynatmayı başlatabiliyordu; ekran kilidinde ses tuşları çalışmıyordu.
+- M3U başlığında tırnak işareti varsa kanal adı kayboluyordu.
 
-## Derleme hatası (v6.9.1)
-- `MainActivity`'deki çökme raporu penceresinde `AlertDialog` içe aktarılmamıştı → derleme hatası. Düzeltildi. **Neden kaçırdım:** derleyici çıktısını süzerken `AlertDialog`'u «dış kütüphane» sayıp saymıştım. Artık ayrı bir denetleyici, derleyicinin «sembol bulunamadı» dediği her sınıfın dosyada içe aktarılıp aktarılmadığına bakıyor; bilerek silinen iki importla (AlertDialog, SeekParameters) sınandı ve ikisini de yakaladı. Gerçek kodda 0 sorun.
+---
+# v6.9.3
+- Liste ekranı açılırken çökme (Xiaomi, Android 16): `fg_focusable.xml` içindeki `?attr` kaldırıldı.
 
-## Film/dizide atlatma (sarma)
-Bildirilen sorunun tek bir sebebi doğrulanamadı (hata metni/cihaz yok); koddaki şu gerçek sorunlar giderildi:
-- **Tam kare sarma yavaştı:** 4K/uzun dosyalarda her sarma önceki anahtar kareden çözmek zorundaydı. Artık varsayılan **hızlı sarma** (en yakın anahtar kare). Ayarlar → «Hızlı sarma» ile kapatılıp tam kareye dönülebilir.
-- **Art arda dokunuşla sarma birikmiyordu:** 3. dokunuş denetimleri açıp kapatıyordu. Artık çift dokunuştan sonraki dokunuşlar aynı tarafa sarmaya devam eder (YouTube tarzı).
-- **Yana kaydırarak sarma eklendi** (bırakınca uygulanır; hedef zaman ekranda görünür).
-- **Sarma adımı ayarlanabilir** (10/15/30/60 sn); düğmeler, çift dokunuş ve kumanda okları aynı adımı kullanır.
-- **M3U'da `.m3u8` diye işaretlenmiş filmler «canlı» sayılıp sarma düğmeleri hiç çıkmıyordu** → süresi bilinen ve sarılabilir kayıtlar artık sarılabilir.
-- Sarma sonrası sunucudan gelen geçici HTTP hatalarında (film/dizi) konum korunarak yeniden denenir; film/dizi için okuma zaman aşımı 30→60 sn; geri sarma tamponu 15→30 sn.
+---
+# v7.0.0
+- Görünüm: gece mavisi renk teması, daha yuvarlak köşeler.
+- Yeni: film/dizide «Son eklenen» sıralaması (Xtream), en-boy oranının hatırlanması, abonelik bitiş uyarısı, çıkmak için iki kez geri.
+- Performans: önizlemede yalnızca ilgili satırlar çizilir; oynatıcılar tek bağlantı havuzunu paylaşır.
+- Düzeltme: kilitsiz yedek yükleyerek yetişkin kilidi kapatılamaz.
 
-## Yeni özellikler
-- **«Girişi atla +85 sn» ve «Sonraki bölüm»** düğmeleri (dizilerde; kumandada OK ile de çalışır).
-- **Harici altyazı dosyası** (.srt / .vtt / .ass) ve **altyazı boyutu** (Altyazı düğmesi menüsünde ve Ayarlar'da).
-- **Yalnızca ses modu** (Görüntü düğmesi menüsünde).
-- **Telefonla gir:** Xtream giriş ekranında; TV adres + 4 haneli kod gösterir, telefon tarayıcısından form gönderilir. Sunucu yalnızca pencere açıkken çalışır, 5 yanlış kodda kilitlenir.
+---
+# v7.1.0
+- Geriye dönük izleme: program rehberi panelinde «Geçmiş programlar» (Xtream, sağlayıcı destekliyorsa).
+- M3U dizileri dizi/sezon altında gruplanır (listeyi bir kez yenile).
+- Chromecast (telefon): oynatıcıda yayın düğmesi.
+- Tema rengi: Ayarlar → Turuncu / Mavi / Yeşil / Mor.
 
-## Doğrulama
-- `LanSetupServer` gerçek HTTP istekleriyle 21 testten geçti (doğru/yanlış kod, özel karakterli şifre, M3U, kilitlenme, bozuk/büyük istek).
-- Android 5 (API 21) uyumu: `Map.getOrDefault` (API 24) kullanımı tespit edilip kaldırıldı; projede başka uyumsuz API taraması temiz.
-- XML/referanslar/manifest tutarlı; veri katmanı derleniyor; önceki testler (28 + 9) geçiyor.
-- **Cihazda denenmedi:** sarma davranışı, atla düğmesi, altyazı dosyası, ses modu ve telefonla giriş gerçek cihaz/ağ gerektirir.
-- Eklenmeyenler (büyük işler): program rehberi ızgarası, geri izleme (catch-up), program hatırlatıcısı, Chromecast.
+---
+# v7.2.0
+- Oynatıcıda yayın bilgisi, ana ekran ve oynatıcıda saat, önizleme boyutu ayarı.
 
+---
+# v7.3.0
+- Yazı boyutu ayarı; kanal/film adları daha fazla satır.
+- Chromecast düğmesi her zaman görünür ve liste ekranında da var (telefon).
+
+---
+# v7.4.0
+- TV: kategori seçince kanallara geçiş; sağ/sol odak düzeltmesi.
+- Öğe menüsü, favori sıralama, sesli arama, ses yükseltme, sarma süresi, canlıda sol tuş kanal listesi.
+
+---
+# v7.5.0
+- Önizleme kesilmeden tam ekrana büyür, geri dönüşte küçülür (aynı oynatıcı).
+- TAM EKRAN düğmesi kaldırıldı; önizleme paneli ve arka plan yenilendi.
+
+---
+# v7.6.0
+- Canlı yayından Geri: önizlemeli görünüm + kanal listesi (favoriler, arama, geçmiş dahil).

@@ -27,6 +27,8 @@ public class StreamItem {
     public final String directUrl;
     /** Sıralama için önceden ayrıştırılmış puan (yoksa 0). */
     public final float ratingValue;
+    /** Sunucuya eklenme / güncellenme zamanı (Unix sn); bilinmiyorsa 0. */
+    public long added;
 
     public StreamItem(Kind kind, String id, String name, String categoryId, String categoryName,
                       String icon, String ext, String rating, String directUrl) {

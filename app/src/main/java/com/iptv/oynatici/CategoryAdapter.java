@@ -49,6 +49,13 @@ public class CategoryAdapter extends RecyclerView.Adapter<CategoryAdapter.VH> {
         notifyDataSetChanged();
     }
 
+    int selectedPosition() {
+        for (int i = 0; i < entries.size(); i++) {
+            if (entries.get(i).id.equals(selectedId)) return i;
+        }
+        return 0;
+    }
+
     @NonNull
     @Override
     public VH onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
@@ -63,8 +70,8 @@ public class CategoryAdapter extends RecyclerView.Adapter<CategoryAdapter.VH> {
         holder.tvCount.setText(String.valueOf(e.count));
         boolean selected = e.id.equals(selectedId);
         holder.itemView.setBackgroundResource(selected ? R.drawable.bg_cat_selected : 0);
-        holder.tvName.setTextColor(selected ? 0xFFFFFFFF : 0xFFCFC8DB);
-        holder.tvCount.setTextColor(selected ? 0xFFFFFFFF : 0xFF8B8399);
+        holder.tvName.setTextColor(selected ? 0xFFFFFFFF : 0xFFC6D0E2);
+        holder.tvCount.setTextColor(selected ? 0xFFFFFFFF : 0xFF7F8DA6);
         holder.itemView.setOnClickListener(v -> {
             if (listener != null) listener.onCategorySelected(e.id);
         });

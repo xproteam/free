@@ -103,6 +103,7 @@ public final class Repository {
     /** Kaynak değiştiğinde çağrılır: hesabı yeniden okur ve eski veriyi temizler. */
     public void reloadAccount() {
         token++;
+        PlaybackQueue.set(null, 0); // eski kaynağın kanalı yeni hesapla açılmaya çalışılmasın
         account = Account.load(app);
         favorites = new Favorites(app, account.cacheKey());
         data = new ContentBundle();
@@ -170,6 +171,9 @@ public final class Repository {
                     bundle = XtreamApi.loadM3uUrl(acc.m3uUrl);
                 }
                 bundle.savedAt = System.currentTimeMillis();
+                if (bundle.liveFailed || bundle.vodFailed || bundle.seriesFailed) {
+                    keepOldSections(bundle, CacheStore.load(app, acc.cacheKey()));
+                }
                 // Önce arayüz güncellenir; GZIP önbellek yazımı (birkaç sn sürebilir) kullanıcıyı bekletmez.
                 main.post(() -> {
                     if (tok != token) return;
@@ -199,6 +203,31 @@ public final class Repository {
                 });
             }
         });
+    }
+
+    /** Alınamayan bölümlerde eski kayıtlı liste korunur (boş liste üzerine yazılmasın). */
+    private static void keepOldSections(ContentBundle fresh, ContentBundle old) {
+        if (old == null) return;
+        boolean kept = false;
+        if (fresh.liveFailed && !old.liveItems.isEmpty()) {
+            fresh.liveItems.addAll(old.liveItems);
+            fresh.liveCategories.clear();
+            fresh.liveCategories.addAll(old.liveCategories);
+            kept = true;
+        }
+        if (fresh.vodFailed && !old.vodItems.isEmpty()) {
+            fresh.vodItems.addAll(old.vodItems);
+            fresh.vodCategories.clear();
+            fresh.vodCategories.addAll(old.vodCategories);
+            kept = true;
+        }
+        if (fresh.seriesFailed && !old.seriesItems.isEmpty()) {
+            fresh.seriesItems.addAll(old.seriesItems);
+            fresh.seriesCategories.clear();
+            fresh.seriesCategories.addAll(old.seriesCategories);
+            kept = true;
+        }
+        if (kept) fresh.warning += " (eski kayıt korundu)";
     }
 
     public void clearCache() {

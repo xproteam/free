@@ -30,6 +30,22 @@
         android:layout_width="match_parent"
         android:layout_height="match_parent">
 
+        <TextView
+            android:id="@+id/tvStreamInfo"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="top|start"
+            android:layout_marginTop="66dp"
+            android:layout_marginStart="12dp"
+            android:paddingStart="8dp"
+            android:paddingEnd="8dp"
+            android:paddingTop="4dp"
+            android:paddingBottom="4dp"
+            android:background="#B3000000"
+            android:textColor="#FFFFFF"
+            android:textSize="11sp"
+            android:visibility="gone" />
+
         <!-- Üst bar -->
         <LinearLayout
             android:layout_width="match_parent"
@@ -63,12 +79,12 @@
 
                 <TextView
                     android:id="@+id/tvPlayingTitle"
+            android:maxLines="2"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:textColor="#FFFFFF"
                     android:textSize="16sp"
                     android:textStyle="bold"
-                    android:singleLine="true"
                     android:ellipsize="end" />
 
                 <TextView
@@ -76,12 +92,22 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="1dp"
-                    android:textColor="#D8D0E4"
+                    android:textColor="#CFD9EA"
                     android:textSize="12sp"
                     android:singleLine="true"
                     android:ellipsize="end"
                     android:visibility="gone" />
             </LinearLayout>
+
+        <TextClock
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:format12Hour="HH:mm"
+            android:format24Hour="HH:mm"
+            android:textColor="#FFFFFF"
+            android:textSize="16sp"
+            android:textStyle="bold"
+            android:layout_marginEnd="10dp" />
 
         <ImageView
             android:id="@+id/btnFav"
@@ -184,7 +210,7 @@
             android:layout_marginStart="14dp"
             android:padding="16dp"
             android:src="@drawable/ic_pause"
-            android:tint="#1A1206"
+            android:tint="@color/on_accent"
             android:background="@drawable/bg_ctrl_big"
             android:clickable="true"
             android:focusable="true"
@@ -269,7 +295,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginStart="8dp"
-                        android:textColor="#D8D0E4"
+                        android:textColor="#CFD9EA"
                         android:textSize="12sp" />
                 </LinearLayout>
 
@@ -288,7 +314,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="4dp"
-                    android:textColor="#B5ADC3"
+                    android:textColor="#ABB8CF"
                     android:textSize="11sp"
                     android:singleLine="true"
                     android:ellipsize="end" />
@@ -529,25 +555,6 @@
                 android:visibility="gone" />
         </FrameLayout>
     </LinearLayout>
-
-    <!-- Film/dizi: «Girişi atla» / «Sonraki bölüm» -->
-    <TextView
-        android:id="@+id/btnSkip"
-        android:layout_width="wrap_content"
-        android:layout_height="46dp"
-        android:layout_gravity="bottom|end"
-        android:layout_marginEnd="28dp"
-        android:layout_marginBottom="120dp"
-        android:gravity="center"
-        android:paddingStart="22dp"
-        android:paddingEnd="22dp"
-        android:textColor="@color/btn_primary_text"
-        android:textSize="14sp"
-        android:textStyle="bold"
-        android:background="@drawable/bg_login_button"
-        android:clickable="true"
-        android:focusable="true"
-        android:visibility="gone" />
 
     <!-- Kilit açma: ekran kilitliyken her zaman görünür (sönük); dokununca parlar -->
     <ImageView
