@@ -267,3 +267,7 @@
 ---
 # v7.6.0
 - Canlı yayından Geri: önizlemeli görünüm + kanal listesi (favoriler, arama, geçmiş dahil).
+
+---
+# v7.7.0
+- Küçük pencere açıkken ikinci yayın başlamaz, sahipsiz ses kalmaz; uyku zamanlayıcı önizlemeyi de durdurur.

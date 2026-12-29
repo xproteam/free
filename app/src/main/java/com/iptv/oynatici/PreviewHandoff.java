@@ -1,5 +1,8 @@
 package com.iptv.oynatici;
 
+import android.os.Handler;
+import android.os.Looper;
+
 import androidx.media3.common.Player;
 import androidx.media3.common.util.UnstableApi;
 import androidx.media3.exoplayer.ExoPlayer;
@@ -14,8 +17,24 @@ final class PreviewHandoff {
     private static ExoPlayer player;
     private static StreamItem item;
     private static boolean returnWanted;
+    private static boolean stopRequested;
+    private static final Handler HANDLER = new Handler(Looper.getMainLooper());
+    /** Devralan ekran çıkmazsa oynatıcı arkada ses vererek kalmasın. */
+    private static final Runnable EXPIRE = PreviewHandoff::clear;
+    private static final long EXPIRE_MS = 8000L;
 
     private PreviewHandoff() {
+    }
+
+    /** Uyku zamanlayıcı: dönüşte önizleme de başlamasın. */
+    static void requestStop() {
+        stopRequested = true;
+    }
+
+    static boolean consumeStop() {
+        boolean s = stopRequested;
+        stopRequested = false;
+        return s;
     }
 
     static boolean healthy(ExoPlayer p) {
@@ -27,6 +46,7 @@ final class PreviewHandoff {
         clear();
         player = p;
         item = it;
+        HANDLER.postDelayed(EXPIRE, EXPIRE_MS);
     }
 
     /** Bu kanal için devredilmiş, bekleyen bir oynatıcı var mı? */
@@ -44,6 +64,7 @@ final class PreviewHandoff {
             clear();
             return null;
         }
+        HANDLER.removeCallbacks(EXPIRE);
         ExoPlayer p = player;
         player = null;
         item = null;
@@ -51,6 +72,7 @@ final class PreviewHandoff {
     }
 
     static void clear() {
+        HANDLER.removeCallbacks(EXPIRE);
         if (player != null) player.release();
         player = null;
         item = null;

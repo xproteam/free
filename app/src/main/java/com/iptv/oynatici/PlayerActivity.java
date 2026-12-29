@@ -125,6 +125,7 @@ public class PlayerActivity extends AppCompatActivity {
 
     // ---- durum
     private ExoPlayer player;
+    static boolean pipActive = false;       // küçük pencere açıkken liste ikinci yayın başlatmasın
     private boolean returnToPreview = false; // önizlemeden açıldı: dönüşte oynatıcı iade edilir
     private boolean adopting = false;        // önizlemeden devralınan yayın yeniden başlatılmaz
     private android.media.audiofx.LoudnessEnhancer booster;
@@ -191,6 +192,7 @@ public class PlayerActivity extends AppCompatActivity {
     private final Runnable sleepRunnable = () -> {
         Toast.makeText(this, "Uyku zamanlayıcı doldu, kapatılıyor.", Toast.LENGTH_LONG).show();
         returnToPreview = false;
+        PreviewHandoff.requestStop();
         finish();
     };
 
@@ -527,6 +529,7 @@ public class PlayerActivity extends AppCompatActivity {
     protected void onDestroy() {
         super.onDestroy();
         handler.removeCallbacksAndMessages(null);
+        if (inPip) pipActive = false;
         if (playerView != null) playerView.setPlayer(null);
     }
 
@@ -1762,6 +1765,8 @@ public class PlayerActivity extends AppCompatActivity {
     public void onPictureInPictureModeChanged(boolean isInPictureInPictureMode, Configuration newConfig) {
         super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig);
         inPip = isInPictureInPictureMode;
+        pipActive = inPip;
+        if (inPip) returnToPreview = false; // liste artık altta değil olabilir: oynatıcı iade edilmez
         if (inPip) {
             if (controlsVisible) hideControls();
             if (panelMode != PANEL_NONE) closePanel();

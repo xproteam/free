@@ -917,7 +917,13 @@ public class BrowseActivity extends BaseActivity
         previewPane.setVisibility(View.VISIBLE);
         if (back) showInList(previewItem);
         // Tam ekrandan dönen çalan yayın, mobil veri kısıtına takılmadan küçük ekranda sürer
-        if (PreviewHandoff.has(previewItem) || previewAllowedNow()) {
+        boolean sleeping = PreviewHandoff.consumeStop();
+        if (sleeping || PlayerActivity.pipActive) {
+            PreviewHandoff.clear();
+            tvPreviewHint.setText("Önizleme durdu. Devam için bir kanal seç.");
+            tvPreviewHint.setVisibility(View.VISIBLE);
+            previewItem = null; // aynı kanala tek dokunuş yeniden önizlesin
+        } else if (PreviewHandoff.has(previewItem) || previewAllowedNow()) {
             startPlayer(previewItem);
         } else {
             PreviewHandoff.clear();
