@@ -20,4 +20,5 @@
                 android:endColor="#00000000" />
         </shape>
     </item>
+    <item android:drawable="@drawable/ic_stripes"/>
 </layer-list>

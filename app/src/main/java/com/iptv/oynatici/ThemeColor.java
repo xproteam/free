@@ -9,7 +9,7 @@ import android.content.res.Configuration;
  */
 final class ThemeColor {
 
-    static final String[] NAMES = {"Kum", "Mavi", "Yeşil", "Mor"};
+    static final String[] NAMES = {"Kaplan", "Mavi", "Yeşil", "Mor"};
 
     private ThemeColor() {
     }

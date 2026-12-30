@@ -27,19 +27,22 @@
             android:layout_height="wrap_content"
             android:text="KAPLAN"
             android:textColor="@color/text_primary"
-            android:textSize="30sp"
+            android:textSize="34sp"
             android:textStyle="bold"
-            android:letterSpacing="0.2" />
+            android:letterSpacing="0.08" />
 
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginStart="12dp"
             android:text="PLAYER"
-            android:textColor="@color/accent"
-            android:textSize="30sp"
+            android:textColor="#FFFFFF"
+            android:background="@drawable/bg_player_pill"
+            android:paddingStart="12dp"
+            android:paddingEnd="8dp"
+            android:textSize="34sp"
             android:textStyle="bold"
-            android:letterSpacing="0.2" />
+            android:letterSpacing="0.08" />
     </LinearLayout>
 
     <View
@@ -47,7 +50,7 @@
         android:layout_width="150dp"
         android:layout_height="2dp"
         android:layout_gravity="center"
-        android:layout_marginTop="212dp"
+        android:layout_marginTop="220dp"
         android:background="@drawable/bg_splash_line" />
 
     <TextView
@@ -55,11 +58,11 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_gravity="center"
-        android:layout_marginTop="244dp"
-        android:text="IPTV OYNATICI"
+        android:layout_marginTop="256dp"
+        android:text="Canlı TV, film ve dizi"
         android:textColor="@color/text_secondary"
-        android:textSize="11sp"
-        android:letterSpacing="0.4" />
+        android:textSize="14sp"
+        android:letterSpacing="0.05" />
 
     <ProgressBar
         android:id="@+id/pbSplash"

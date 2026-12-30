@@ -82,19 +82,19 @@
     android:stateListAnimator="@animator/focus_zoom"
     android:clickable="true"
     android:focusable="true"
-    android:background="@drawable/bg_card"
+    android:background="@drawable/bg_tilelive"
     android:layout_weight="1">
 <ImageView
     android:layout_width="56dp"
     android:layout_height="56dp"
     android:src="@drawable/ic_live_tv"
-    android:tint="@color/accent"
+    android:tint="#FFFFFF"
     android:importantForAccessibility="no" />
 <TextView
     android:layout_width="wrap_content"
     android:layout_height="wrap_content"
     android:textSize="28sp"
-    android:textColor="@color/text_primary"
+    android:textColor="#FFFFFF"
     android:textStyle="bold"
     android:layout_marginTop="10dp"
     android:text="Canlı TV" />
@@ -102,7 +102,7 @@
     android:layout_width="wrap_content"
     android:layout_height="wrap_content"
     android:id="@+id/tvLiveCount"
-    android:textColor="@color/text_secondary"
+    android:textColor="#E6FFFFFF"
     android:textSize="22sp"
     android:layout_marginTop="2dp" />
 </LinearLayout>
@@ -116,20 +116,20 @@
     android:stateListAnimator="@animator/focus_zoom"
     android:clickable="true"
     android:focusable="true"
-    android:background="@drawable/bg_card"
+    android:background="@drawable/bg_tilemovies"
     android:layout_weight="1"
     android:layout_marginStart="18dp">
 <ImageView
     android:layout_width="56dp"
     android:layout_height="56dp"
     android:src="@drawable/ic_movie"
-    android:tint="@color/accent"
+    android:tint="#FFFFFF"
     android:importantForAccessibility="no" />
 <TextView
     android:layout_width="wrap_content"
     android:layout_height="wrap_content"
     android:textSize="28sp"
-    android:textColor="@color/text_primary"
+    android:textColor="#FFFFFF"
     android:textStyle="bold"
     android:layout_marginTop="10dp"
     android:text="Filmler" />
@@ -137,7 +137,7 @@
     android:layout_width="wrap_content"
     android:layout_height="wrap_content"
     android:id="@+id/tvMovieCount"
-    android:textColor="@color/text_secondary"
+    android:textColor="#E6FFFFFF"
     android:textSize="22sp"
     android:layout_marginTop="2dp" />
 </LinearLayout>
@@ -151,20 +151,20 @@
     android:stateListAnimator="@animator/focus_zoom"
     android:clickable="true"
     android:focusable="true"
-    android:background="@drawable/bg_card"
+    android:background="@drawable/bg_tileseries"
     android:layout_weight="1"
     android:layout_marginStart="18dp">
 <ImageView
     android:layout_width="56dp"
     android:layout_height="56dp"
     android:src="@drawable/ic_series"
-    android:tint="@color/accent"
+    android:tint="#FFFFFF"
     android:importantForAccessibility="no" />
 <TextView
     android:layout_width="wrap_content"
     android:layout_height="wrap_content"
     android:textSize="28sp"
-    android:textColor="@color/text_primary"
+    android:textColor="#FFFFFF"
     android:textStyle="bold"
     android:layout_marginTop="10dp"
     android:text="Diziler" />
@@ -172,7 +172,7 @@
     android:layout_width="wrap_content"
     android:layout_height="wrap_content"
     android:id="@+id/tvSeriesCount"
-    android:textColor="@color/text_secondary"
+    android:textColor="#E6FFFFFF"
     android:textSize="22sp"
     android:layout_marginTop="2dp" />
 </LinearLayout>
@@ -197,18 +197,18 @@
     android:stateListAnimator="@animator/focus_zoom"
     android:clickable="true"
     android:focusable="true"
-    android:background="@drawable/bg_card">
+    android:background="@drawable/bg_btnsearch">
 <ImageView
     android:layout_width="22dp"
     android:layout_height="22dp"
     android:src="@drawable/ic_search"
-    android:tint="@color/text_secondary"
+    android:tint="#E6FFFFFF"
     android:importantForAccessibility="no" />
 <TextView
     android:layout_width="wrap_content"
     android:layout_height="wrap_content"
     android:textSize="13sp"
-    android:textColor="@color/text_primary"
+    android:textColor="#FFFFFF"
     android:layout_marginTop="4dp"
     android:maxLines="1"
     android:ellipsize="end"
@@ -225,18 +225,18 @@
     android:stateListAnimator="@animator/focus_zoom"
     android:clickable="true"
     android:focusable="true"
-    android:background="@drawable/bg_card">
+    android:background="@drawable/bg_btnhistory">
 <ImageView
     android:layout_width="22dp"
     android:layout_height="22dp"
     android:src="@drawable/ic_history"
-    android:tint="@color/text_secondary"
+    android:tint="#E6FFFFFF"
     android:importantForAccessibility="no" />
 <TextView
     android:layout_width="wrap_content"
     android:layout_height="wrap_content"
     android:textSize="13sp"
-    android:textColor="@color/text_primary"
+    android:textColor="#FFFFFF"
     android:layout_marginTop="4dp"
     android:maxLines="1"
     android:ellipsize="end"
@@ -253,18 +253,18 @@
     android:stateListAnimator="@animator/focus_zoom"
     android:clickable="true"
     android:focusable="true"
-    android:background="@drawable/bg_card">
+    android:background="@drawable/bg_tilefav">
 <ImageView
     android:layout_width="22dp"
     android:layout_height="22dp"
     android:src="@drawable/ic_favorite"
-    android:tint="@color/text_secondary"
+    android:tint="#E6FFFFFF"
     android:importantForAccessibility="no" />
 <TextView
     android:layout_width="wrap_content"
     android:layout_height="wrap_content"
     android:textSize="13sp"
-    android:textColor="@color/text_primary"
+    android:textColor="#FFFFFF"
     android:layout_marginTop="4dp"
     android:maxLines="1"
     android:ellipsize="end"
@@ -281,18 +281,18 @@
     android:stateListAnimator="@animator/focus_zoom"
     android:clickable="true"
     android:focusable="true"
-    android:background="@drawable/bg_card">
+    android:background="@drawable/bg_tilesources">
 <ImageView
     android:layout_width="22dp"
     android:layout_height="22dp"
     android:src="@drawable/ic_playlist"
-    android:tint="@color/text_secondary"
+    android:tint="#E6FFFFFF"
     android:importantForAccessibility="no" />
 <TextView
     android:layout_width="wrap_content"
     android:layout_height="wrap_content"
     android:textSize="13sp"
-    android:textColor="@color/text_primary"
+    android:textColor="#FFFFFF"
     android:layout_marginTop="4dp"
     android:maxLines="1"
     android:ellipsize="end"
@@ -309,18 +309,18 @@
     android:stateListAnimator="@animator/focus_zoom"
     android:clickable="true"
     android:focusable="true"
-    android:background="@drawable/bg_card">
+    android:background="@drawable/bg_tilerefresh">
 <ImageView
     android:layout_width="22dp"
     android:layout_height="22dp"
     android:src="@drawable/ic_refresh"
-    android:tint="@color/text_secondary"
+    android:tint="#E6FFFFFF"
     android:importantForAccessibility="no" />
 <TextView
     android:layout_width="wrap_content"
     android:layout_height="wrap_content"
     android:textSize="13sp"
-    android:textColor="@color/text_primary"
+    android:textColor="#FFFFFF"
     android:layout_marginTop="4dp"
     android:maxLines="1"
     android:ellipsize="end"
@@ -337,18 +337,18 @@
     android:stateListAnimator="@animator/focus_zoom"
     android:clickable="true"
     android:focusable="true"
-    android:background="@drawable/bg_card">
+    android:background="@drawable/bg_tilesettings">
 <ImageView
     android:layout_width="22dp"
     android:layout_height="22dp"
     android:src="@drawable/ic_settings"
-    android:tint="@color/text_secondary"
+    android:tint="#E6FFFFFF"
     android:importantForAccessibility="no" />
 <TextView
     android:layout_width="wrap_content"
     android:layout_height="wrap_content"
     android:textSize="13sp"
-    android:textColor="@color/text_primary"
+    android:textColor="#FFFFFF"
     android:layout_marginTop="4dp"
     android:maxLines="1"
     android:ellipsize="end"

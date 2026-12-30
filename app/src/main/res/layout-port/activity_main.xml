@@ -95,12 +95,12 @@
     android:minHeight="100dp"
     android:clickable="true"
     android:focusable="true"
-    android:background="@drawable/bg_card">
+    android:background="@drawable/bg_tilelive">
 <ImageView
     android:layout_width="34dp"
     android:layout_height="34dp"
     android:src="@drawable/ic_live_tv"
-    android:tint="@color/accent"
+    android:tint="#FFFFFF"
     android:importantForAccessibility="no" />
 <LinearLayout
     android:layout_width="0dp"
@@ -112,21 +112,21 @@
     android:layout_width="wrap_content"
     android:layout_height="wrap_content"
     android:textSize="20sp"
-    android:textColor="@color/text_primary"
+    android:textColor="#FFFFFF"
     android:textStyle="bold"
     android:text="Canlı TV" />
 <TextView
     android:layout_width="wrap_content"
     android:layout_height="wrap_content"
     android:id="@+id/tvLiveCount"
-    android:textColor="@color/text_secondary"
+    android:textColor="#E6FFFFFF"
     android:textSize="13sp" />
 </LinearLayout>
 <TextView
     android:layout_width="wrap_content"
     android:layout_height="wrap_content"
     android:textSize="24sp"
-    android:textColor="@color/text_hint"
+    android:textColor="#CCFFFFFF"
     android:text="›" />
 </LinearLayout>
 <LinearLayout
@@ -145,20 +145,20 @@
     android:stateListAnimator="@animator/focus_zoom"
     android:clickable="true"
     android:focusable="true"
-    android:background="@drawable/bg_card"
+    android:background="@drawable/bg_tilemovies"
     android:layout_weight="1"
     android:minHeight="124dp">
 <ImageView
     android:layout_width="28dp"
     android:layout_height="28dp"
     android:src="@drawable/ic_movie"
-    android:tint="@color/accent"
+    android:tint="#FFFFFF"
     android:importantForAccessibility="no" />
 <TextView
     android:layout_width="wrap_content"
     android:layout_height="wrap_content"
     android:textSize="18sp"
-    android:textColor="@color/text_primary"
+    android:textColor="#FFFFFF"
     android:textStyle="bold"
     android:layout_marginTop="10dp"
     android:text="Filmler" />
@@ -166,7 +166,7 @@
     android:layout_width="wrap_content"
     android:layout_height="wrap_content"
     android:id="@+id/tvMovieCount"
-    android:textColor="@color/text_secondary"
+    android:textColor="#E6FFFFFF"
     android:textSize="12sp"
     android:layout_marginTop="2dp" />
 </LinearLayout>
@@ -180,7 +180,7 @@
     android:stateListAnimator="@animator/focus_zoom"
     android:clickable="true"
     android:focusable="true"
-    android:background="@drawable/bg_card"
+    android:background="@drawable/bg_tileseries"
     android:layout_weight="1"
     android:layout_marginStart="10dp"
     android:minHeight="124dp">
@@ -188,13 +188,13 @@
     android:layout_width="28dp"
     android:layout_height="28dp"
     android:src="@drawable/ic_series"
-    android:tint="@color/accent"
+    android:tint="#FFFFFF"
     android:importantForAccessibility="no" />
 <TextView
     android:layout_width="wrap_content"
     android:layout_height="wrap_content"
     android:textSize="18sp"
-    android:textColor="@color/text_primary"
+    android:textColor="#FFFFFF"
     android:textStyle="bold"
     android:layout_marginTop="10dp"
     android:text="Diziler" />
@@ -202,7 +202,7 @@
     android:layout_width="wrap_content"
     android:layout_height="wrap_content"
     android:id="@+id/tvSeriesCount"
-    android:textColor="@color/text_secondary"
+    android:textColor="#E6FFFFFF"
     android:textSize="12sp"
     android:layout_marginTop="2dp" />
 </LinearLayout>
@@ -211,7 +211,7 @@
     android:layout_width="wrap_content"
     android:layout_height="wrap_content"
     android:textSize="12sp"
-    android:textColor="@color/text_hint"
+    android:textColor="#CCFFFFFF"
     android:layout_marginTop="18dp"
     android:textStyle="bold"
     android:text="Kitaplığım" />
@@ -227,18 +227,18 @@
     android:layout_marginTop="8dp"
     android:clickable="true"
     android:focusable="true"
-    android:background="@drawable/bg_card">
+    android:background="@drawable/bg_btnhistory">
 <ImageView
     android:layout_width="22dp"
     android:layout_height="22dp"
     android:src="@drawable/ic_history"
-    android:tint="@color/text_secondary"
+    android:tint="#E6FFFFFF"
     android:importantForAccessibility="no" />
 <TextView
     android:layout_width="0dp"
     android:layout_height="wrap_content"
     android:textSize="15sp"
-    android:textColor="@color/text_primary"
+    android:textColor="#FFFFFF"
     android:layout_weight="1"
     android:layout_marginStart="14dp"
     android:text="Son izlenenler" />
@@ -246,7 +246,7 @@
     android:layout_width="wrap_content"
     android:layout_height="wrap_content"
     android:textSize="20sp"
-    android:textColor="@color/text_hint"
+    android:textColor="#CCFFFFFF"
     android:text="›" />
 </LinearLayout>
 <LinearLayout
@@ -261,18 +261,18 @@
     android:layout_marginTop="8dp"
     android:clickable="true"
     android:focusable="true"
-    android:background="@drawable/bg_card">
+    android:background="@drawable/bg_tilefav">
 <ImageView
     android:layout_width="22dp"
     android:layout_height="22dp"
     android:src="@drawable/ic_favorite"
-    android:tint="@color/text_secondary"
+    android:tint="#E6FFFFFF"
     android:importantForAccessibility="no" />
 <TextView
     android:layout_width="0dp"
     android:layout_height="wrap_content"
     android:textSize="15sp"
-    android:textColor="@color/text_primary"
+    android:textColor="#FFFFFF"
     android:layout_weight="1"
     android:layout_marginStart="14dp"
     android:text="Favoriler" />
@@ -280,7 +280,7 @@
     android:layout_width="wrap_content"
     android:layout_height="wrap_content"
     android:textSize="20sp"
-    android:textColor="@color/text_hint"
+    android:textColor="#CCFFFFFF"
     android:text="›" />
 </LinearLayout>
 <LinearLayout
@@ -295,18 +295,18 @@
     android:layout_marginTop="8dp"
     android:clickable="true"
     android:focusable="true"
-    android:background="@drawable/bg_card">
+    android:background="@drawable/bg_tilesources">
 <ImageView
     android:layout_width="22dp"
     android:layout_height="22dp"
     android:src="@drawable/ic_playlist"
-    android:tint="@color/text_secondary"
+    android:tint="#E6FFFFFF"
     android:importantForAccessibility="no" />
 <TextView
     android:layout_width="0dp"
     android:layout_height="wrap_content"
     android:textSize="15sp"
-    android:textColor="@color/text_primary"
+    android:textColor="#FFFFFF"
     android:layout_weight="1"
     android:layout_marginStart="14dp"
     android:text="Listeler" />
@@ -314,7 +314,7 @@
     android:layout_width="wrap_content"
     android:layout_height="wrap_content"
     android:textSize="20sp"
-    android:textColor="@color/text_hint"
+    android:textColor="#CCFFFFFF"
     android:text="›" />
 </LinearLayout>
 <LinearLayout
@@ -329,18 +329,18 @@
     android:layout_marginTop="8dp"
     android:clickable="true"
     android:focusable="true"
-    android:background="@drawable/bg_card">
+    android:background="@drawable/bg_tilesettings">
 <ImageView
     android:layout_width="22dp"
     android:layout_height="22dp"
     android:src="@drawable/ic_settings"
-    android:tint="@color/text_secondary"
+    android:tint="#E6FFFFFF"
     android:importantForAccessibility="no" />
 <TextView
     android:layout_width="0dp"
     android:layout_height="wrap_content"
     android:textSize="15sp"
-    android:textColor="@color/text_primary"
+    android:textColor="#FFFFFF"
     android:layout_weight="1"
     android:layout_marginStart="14dp"
     android:text="Ayarlar" />
@@ -348,7 +348,7 @@
     android:layout_width="wrap_content"
     android:layout_height="wrap_content"
     android:textSize="20sp"
-    android:textColor="@color/text_hint"
+    android:textColor="#CCFFFFFF"
     android:text="›" />
 </LinearLayout>
 <View
