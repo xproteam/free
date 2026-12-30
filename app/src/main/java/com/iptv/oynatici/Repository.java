@@ -44,7 +44,8 @@ public final class Repository {
     private String message = "";
     private String error = "";
     private String warning = "";
-    private int token = 0;
+    private volatile int token = 0;
+    private int netToken = -1; // süren ağ yüklemesinin sırası
 
     private Repository(Context app) {
         this.app = app;
@@ -151,7 +152,9 @@ public final class Repository {
             fire();
             return;
         }
+        if (loading && netToken == token) return; // üst üste «Yenile» aynı listeyi defalarca indirmesin
         final int tok = ++token;
+        netToken = tok;
         final Account acc = account;
         loading = true;
         error = "";
@@ -161,6 +164,7 @@ public final class Repository {
         fire();
 
         io.execute(() -> {
+            if (tok != token) return; // kaynak değiştiyse eskisini indirme
             try {
                 final ContentBundle bundle;
                 if (acc.isXtream()) {

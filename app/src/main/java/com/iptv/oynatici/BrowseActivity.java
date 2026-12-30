@@ -428,7 +428,10 @@ public class BrowseActivity extends BaseActivity
         final int gen = ++filterGen;
         final Snapshot snap = new Snapshot(getApplicationContext(), mode, shownData, shownFav,
                 StreamItem.normalize(etSearch.getText().toString().trim()), selectedCat, sortMode,
-                adultLive, adultVod, adultSeries, repo.getAccount().cacheKey());
+                Extras.skip(this, repo.getAccount().cacheKey(), StreamItem.Kind.LIVE, adultLive),
+                Extras.skip(this, repo.getAccount().cacheKey(), StreamItem.Kind.VOD, adultVod),
+                Extras.skip(this, repo.getAccount().cacheKey(), StreamItem.Kind.SERIES, adultSeries),
+                repo.getAccount().cacheKey());
         try {
             filterExec.execute(() -> {
                 Result computed;
@@ -1235,16 +1238,57 @@ public class BrowseActivity extends BaseActivity
         final boolean lockedItem = LockStore.has(this, LockStore.itemKey(item));
         labels.add(lockedItem ? "🔓  Kilidi kaldır" : "🔒  Kilitle");
         final int lockIndex = labels.size() - 1;
+        if (item.kind == StreamItem.Kind.LIVE) {
+            labels.add("⊞  Çoklu ekrana ekle");
+            labels.add(Recorder.active ? "■  Kaydı durdur" : "●  Kaydet");
+        }
+        if (!GridActivity.PICKED.isEmpty()) {
+            labels.add("▦  Çoklu ekranı aç (" + GridActivity.PICKED.size() + ")");
+            labels.add("✕  Çoklu ekran listesini temizle");
+        }
         AlertDialog d = new AlertDialog.Builder(this)
                 .setTitle(item.name)
                 .setItems(labels.toArray(new String[0]), (dialog, which) -> {
-                    if (which == lockIndex) toggleLock(LockStore.itemKey(item), !lockedItem);
+                    String label = labels.get(which);
+                    if (label.startsWith("⊞") || label.startsWith("●")) addOrRecord(item, label.startsWith("●"));
+                    else if (label.startsWith("■")) Recorder.stopRecording();
+                    else if (label.startsWith("▦")) {
+                        releasePreview();
+                        GridActivity.open(this, new ArrayList<>(GridActivity.PICKED));
+                    } else if (label.startsWith("✕")) GridActivity.PICKED.clear();
+                    else if (which == lockIndex) toggleLock(LockStore.itemKey(item), !lockedItem);
                     else if (which == 0) onItemClick(item);
                     else if (which == 1) onFavoriteToggle(item);
                     else moveFavorite(item, which);
                 })
                 .create();
         Ui.show(d);
+    }
+
+    private void addOrRecord(StreamItem item, boolean record) {
+        if (LockStore.blocked(this, item)) {
+            LockStore.ask(this, () -> {
+                LockStore.unlock(this, item);
+                addOrRecord(item, record);
+            }, null);
+            return;
+        }
+        Account acc = repo.getAccount();
+        String url = item.resolvePlayUrl(acc.host, acc.user, acc.pass);
+        if (url.isEmpty()) return;
+        if (record) {
+            releasePreview(); // çoğu hesap tek bağlantıya izin verir
+            if (acc.isXtream()) url = url.replace(".m3u8", ".ts");
+            Recorder.ask(this, item.name, url);
+            return;
+        }
+        int max = Ui.isLowRam(this) ? 2 : 4;
+        if (GridActivity.PICKED.size() >= max) {
+            Toast.makeText(this, "En fazla " + max + " ekran.", Toast.LENGTH_SHORT).show();
+        } else if (!GridActivity.PICKED.contains(url)) {
+            GridActivity.PICKED.add(url);
+            Toast.makeText(this, "Eklendi. Her ekran ayrı bir sunucu bağlantısı kullanır.", Toast.LENGTH_LONG).show();
+        }
     }
 
     private void toggleLock(String key, boolean lock) {
@@ -1278,9 +1322,17 @@ public class BrowseActivity extends BaseActivity
         String key = LockStore.categoryKey(kind, id);
         boolean locked = LockStore.has(this, key);
         AlertDialog d = new AlertDialog.Builder(this)
-                .setTitle("Kategori kilidi")
-                .setItems(new String[]{locked ? "🔓  Kilidi kaldır" : "🔒  Kategoriyi kilitle"},
-                        (dialog, which) -> toggleLock(key, !locked))
+                .setTitle("Kategori")
+                .setItems(new String[]{locked ? "🔓  Kilidi kaldır" : "🔒  Kategoriyi kilitle", "🙈  Kategoriyi gizle"},
+                        (dialog, which) -> {
+                            if (which == 0) {
+                                toggleLock(key, !locked);
+                                return;
+                            }
+                            // Kilitli kategori PIN bilmeden gizlenip açılamasın diye gizleme kilidi korur
+                            Extras.hide(this, repo.getAccount().cacheKey(), kind, id);
+                            rebuild(true);
+                        })
                 .create();
         Ui.show(d);
         return true;

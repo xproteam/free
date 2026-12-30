@@ -178,6 +178,7 @@ public class SettingsActivity extends BaseActivity {
 
         ((android.widget.TextView) findViewById(R.id.tvUpdateVal)).setText(Updater.version(this));
         findViewById(R.id.rowUpdate).setOnClickListener(v -> Updater.check(this));
+        Extras.addSettingsRows(this);
 
         findViewById(R.id.btnBack).setOnClickListener(v -> finish());
         findViewById(R.id.rowLimit).setOnClickListener(v -> {

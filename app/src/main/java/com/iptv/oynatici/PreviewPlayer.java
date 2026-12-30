@@ -113,7 +113,7 @@ final class PreviewPlayer {
         if (player != null) return player;
 
         OkHttpDataSource.Factory http = new OkHttpDataSource.Factory(HttpClients.get())
-                .setUserAgent(Http.USER_AGENT);
+                .setUserAgent(Http.userAgent);
 
         DefaultRenderersFactory renderers = new DefaultRenderersFactory(ctx)
                 .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_OFF)

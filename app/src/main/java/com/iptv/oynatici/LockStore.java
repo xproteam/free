@@ -31,6 +31,11 @@ final class LockStore {
         return new HashSet<>(sp(c).getStringSet("keys", new HashSet<String>()));
     }
 
+    /** Yalnızca okuma: her liste satırında kopya oluşturmaz. */
+    private static Set<String> view(Context c) {
+        return sp(c).getStringSet("keys", java.util.Collections.<String>emptySet());
+    }
+
     static String itemKey(StreamItem i) {
         return i.directUrl.isEmpty() ? "i|" + i.kind.name() + "|" + i.id : "u|" + i.directUrl;
     }
@@ -40,7 +45,7 @@ final class LockStore {
     }
 
     static boolean has(Context c, String key) {
-        return all(c).contains(key);
+        return view(c).contains(key);
     }
 
     static void set(Context c, String key, boolean locked) {
@@ -54,14 +59,14 @@ final class LockStore {
     /** Kilit işareti gösterilsin mi? */
     static boolean marked(Context c, StreamItem i) {
         if (!ParentalLock.enabled(c)) return false;
-        Set<String> s = all(c);
+        Set<String> s = view(c);
         return s.contains(itemKey(i)) || s.contains(categoryKey(i.kind, i.categoryId));
     }
 
     /** Açmadan önce PIN gerekiyor mu? */
     static boolean blocked(Context c, StreamItem i) {
         if (!ParentalLock.enabled(c)) return false;
-        Set<String> s = all(c);
+        Set<String> s = view(c);
         String item = itemKey(i);
         String cat = categoryKey(i.kind, i.categoryId);
         String parent = sp(c).getString("p" + i.favKey().hashCode(), null);

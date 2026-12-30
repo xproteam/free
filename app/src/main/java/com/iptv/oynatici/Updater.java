@@ -30,6 +30,8 @@ final class Updater {
     private static final String FILE = "kaplan-guncelleme.apk";
     private static final Handler UI = new Handler(Looper.getMainLooper());
 
+    private static boolean downloading = false;
+
     private Updater() {
     }
 
@@ -53,6 +55,10 @@ final class Updater {
     }
 
     static void check(final Activity a) {
+        if (downloading) {
+            toast(a, "Güncelleme zaten iniyor...");
+            return;
+        }
         toast(a, "Güncelleme denetleniyor...");
         new Thread(() -> {
             try {
@@ -62,7 +68,7 @@ final class Updater {
                 con.setReadTimeout(10_000);
                 con.setRequestProperty("Accept", "application/vnd.github+json");
                 if (con.getResponseCode() != 200) {
-                    post(a, () -> toast(a, "Yayınlanmış sürüm bulunamadı (depo herkese açık olmalı)."));
+                    post(a, () -> toast(a, "Sürüm bilgisi alınamadı. Biraz sonra tekrar dene."));
                     return;
                 }
                 ByteArrayOutputStream out = new ByteArrayOutputStream();
@@ -102,6 +108,8 @@ final class Updater {
     }
 
     private static void download(Activity a, String url) {
+        if (downloading) return;
+        final Context app = a.getApplicationContext();
         if (Build.VERSION.SDK_INT >= 26 && !a.getPackageManager().canRequestPackageInstalls()) {
             toast(a, "Bu uygulamaya yükleme izni ver, sonra tekrar denetle.");
             try {
@@ -120,11 +128,11 @@ final class Updater {
             final long id = dm.enqueue(new DownloadManager.Request(Uri.parse(url))
                     .setTitle("Kaplan Player güncellemesi")
                     .setDestinationInExternalFilesDir(a, Environment.DIRECTORY_DOWNLOADS, FILE));
-            toast(a, "İndiriliyor... Bu ekranda bekle.");
+            downloading = true;
+            toast(a, "İndiriliyor... Bitince kurulum ekranı açılır.");
             UI.postDelayed(new Runnable() {
                 @Override
                 public void run() {
-                    if (a.isFinishing() || a.isDestroyed()) return;
                     int status = DownloadManager.STATUS_FAILED;
                     try (Cursor c = dm.query(new DownloadManager.Query().setFilterById(id))) {
                         if (c != null && c.moveToFirst()) {
@@ -132,9 +140,11 @@ final class Updater {
                         }
                     }
                     if (status == DownloadManager.STATUS_SUCCESSFUL) {
-                        install(a, Build.VERSION.SDK_INT >= 24 ? dm.getUriForDownloadedFile(id) : Uri.fromFile(file));
+                        downloading = false;
+                        install(app, Build.VERSION.SDK_INT >= 24 ? dm.getUriForDownloadedFile(id) : Uri.fromFile(file));
                     } else if (status == DownloadManager.STATUS_FAILED) {
-                        toast(a, "İndirme başarısız.");
+                        downloading = false;
+                        toast(app, "İndirme başarısız.");
                     } else {
                         UI.postDelayed(this, 1000L);
                     }
@@ -145,7 +155,7 @@ final class Updater {
         }
     }
 
-    private static void install(Activity a, Uri uri) {
+    private static void install(Context a, Uri uri) {
         try {
             a.startActivity(new Intent(Intent.ACTION_VIEW)
                     .setDataAndType(uri, "application/vnd.android.package-archive")

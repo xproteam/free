@@ -6,13 +6,16 @@ android {
     namespace 'com.iptv.oynatici'
     compileSdk 34
 
+    // GitHub her derlemede sürümü kendisi artırır; «Güncelleme denetle» yeni sürümü böyle görür
+    def run = System.getenv("GITHUB_RUN_NUMBER")
+
     defaultConfig {
         applicationId "com.iptv.oynatici"
         minSdk 21
         targetSdk 34
         resValue "string", "update_repo", System.getenv("GITHUB_REPOSITORY") ?: "xproteam/free"
-        versionCode 31
-        versionName "8.1.0"
+        versionCode run ? 100 + run.toInteger() : 31
+        versionName run ? "8.2.${run}" : "8.2.0"
     }
 
     // Güncellemeler üst üste kurulabilsin diye sabit imza (GitHub secret'larından gelir)

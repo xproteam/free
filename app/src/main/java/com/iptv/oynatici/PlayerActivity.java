@@ -244,6 +244,10 @@ public class PlayerActivity extends AppCompatActivity {
         @Override
         public void onPlaybackStateChanged(int state) {
             progressBuffering.setVisibility(state == Player.STATE_BUFFERING ? View.VISIBLE : View.GONE);
+            handler.removeCallbacks(stallRunnable);
+            if (state == Player.STATE_BUFFERING && current != null && isLive()) {
+                handler.postDelayed(stallRunnable, 20_000L);
+            }
             if (state == Player.STATE_READY) {
                 reconnects = 0;
                 hideMessage();
@@ -552,12 +556,26 @@ public class PlayerActivity extends AppCompatActivity {
 
     // ------------------------------------------------------------------ oynatıcı kurulum / bitiş
 
+    /** Canlı yayın hata vermeden tamponlamada takılırsa yeniden bağlanır. */
+    private final Runnable stallRunnable = new Runnable() {
+        @Override
+        public void run() {
+            if (player == null || player.getPlaybackState() != Player.STATE_BUFFERING
+                    || !player.getPlayWhenReady() || reconnects >= MAX_RECONNECTS) return;
+            reconnects++;
+            showMessage("Yayın takıldı, yeniden bağlanılıyor (" + reconnects + "/" + MAX_RECONNECTS + ")...");
+            player.stop();
+            player.seekToDefaultPosition();
+            player.prepare();
+        }
+    };
+
     private void startPlayback() {
         if (player != null || current == null) return;
         if (adoptPreviewPlayer()) return;
 
         OkHttpDataSource.Factory httpFactory = new OkHttpDataSource.Factory(HttpClients.get())
-                .setUserAgent(Http.USER_AGENT);
+                .setUserAgent(Http.userAgent);
 
         // Yalnızca cihazın kendi (donanım) çözücüleri; yazılım çözücü yalnızca donanım yoksa devreye girer
         DefaultRenderersFactory renderers = new DefaultRenderersFactory(this)
@@ -678,6 +696,7 @@ public class PlayerActivity extends AppCompatActivity {
             ResumeStore.put(this, resumeKey(), castHelper.position());
         }
         saveResume();
+        handler.removeCallbacks(stallRunnable);
         handler.removeCallbacks(retryRunnable);
         handler.removeCallbacks(epgRunnable);
         handler.removeCallbacks(tickRunnable);
