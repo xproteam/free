@@ -3,6 +3,9 @@ package com.iptv.oynatici;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Context;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.SystemClock;
 import android.provider.Settings.Secure;
 import android.text.InputFilter;
 import android.text.InputType;
@@ -23,7 +26,7 @@ final class License {
     static final String ID = "premium";
 
     /** @return HTTP kodu; 200 ise profil kaydedildi. 0 = sunucuya ulaşılamadı. */
-    private static int activate(Context c, String key) {
+    private static int activate(Context c, String key, boolean renew) {
         HttpURLConnection con = null;
         try {
             con = (HttpURLConnection) new URL(c.getString(R.string.license_server) + "/api/activate").openConnection();
@@ -32,7 +35,7 @@ final class License {
             con.setDoOutput(true);
             con.setRequestProperty("Content-Type", "application/json");
             String device = Secure.getString(c.getContentResolver(), Secure.ANDROID_ID);
-            con.getOutputStream().write(new JSONObject().put("key", key).put("device", device)
+            con.getOutputStream().write(new JSONObject().put("key", key).put("device", device).put("renew", renew)
                     .toString().getBytes("UTF-8"));
             int code = con.getResponseCode();
             if (code != 200) return code;
@@ -48,7 +51,8 @@ final class License {
             if (before != null) active = before.id;
             ProfileStore.upsert(c, new ProfileStore.Profile(ID, "⭐ Premium", o.getString("mode"),
                     o.optString("host"), o.optString("user"), o.optString("pass"), o.optString("url")));
-            sp(c).edit().putString("key", key).apply();
+            sp(c).edit().putString("key", key).putLong("expires", o.optLong("expires"))
+                    .putLong("ok", System.currentTimeMillis()).apply();
             // Arka plan yenilemesi kullanıcının seçili kaynağını değiştirmesin
             if (active != null) ProfileStore.setActive(c, active);
             return 200;
@@ -63,17 +67,84 @@ final class License {
         return c.getApplicationContext().getSharedPreferences("iptv_license", Context.MODE_PRIVATE);
     }
 
-    /** Açılışta: iptal edilen ya da süresi dolan lisansın panelini kaldırır. */
-    static void revalidate(Context context) {
-        final Context c = context.getApplicationContext();
+    private static final Handler MAIN = new Handler(Looper.getMainLooper());
+    private static final long OFFLINE_LIMIT = 3 * 24 * 60 * 60_000L;
+    private static long lastCheck = 0;
+    private static boolean checking = false;
+    private static Context app;
+
+    private static final Runnable TICK = new Runnable() {
+        @Override
+        public void run() {
+            check();
+            MAIN.postDelayed(this, 2 * 60_000L);
+        }
+    };
+
+    /** Uygulama ekrandayken lisans denetlenir: her öne gelişte ve 2 dakikada bir. */
+    static void resumed(Context c) {
+        app = c.getApplicationContext();
+        MAIN.removeCallbacks(TICK);
+        MAIN.post(TICK);
+    }
+
+    static void paused() {
+        MAIN.removeCallbacks(TICK);
+    }
+
+    private static void check() {
+        final Context c = app;
         final String key = sp(c).getString("key", "");
-        if (key.isEmpty()) return;
+        if (checking || key.isEmpty() || SystemClock.elapsedRealtime() - lastCheck < 30_000L && lastCheck > 0) return;
+        final ProfileStore.Profile before = ProfileStore.get(c, ID);
+        if (before == null) {
+            // Kullanıcı premium kaynağı sildiyse ya da yedek yüklediyse kendiliğinden geri gelmesin
+            sp(c).edit().clear().apply();
+            return;
+        }
+        checking = true;
+        lastCheck = SystemClock.elapsedRealtime();
+        final boolean wasActive = isActive(c);
+        final String oldCache = Account.cacheKeyFor(c, before);
         new Thread(() -> {
-            if (activate(c, key) == 403) {
-                ProfileStore.remove(c, ID);
-                sp(c).edit().clear().apply();
-            }
+            final int code = activate(c, key, true);
+            MAIN.post(() -> {
+                checking = false;
+                long now = System.currentTimeMillis();
+                long expires = sp(c).getLong("expires", 0);
+                long lastOk = sp(c).getLong("ok", 0);
+                if (lastOk == 0) sp(c).edit().putLong("ok", lastOk = now).apply();
+                boolean dead = code == 403
+                        || code != 200 && (expires > 0 && now > expires || now - lastOk > OFFLINE_LIMIT);
+                ProfileStore.Profile after = ProfileStore.get(c, ID);
+                if (dead) {
+                    ProfileStore.remove(c, ID);
+                    sp(c).edit().clear().apply();
+                    GridActivity.PICKED.clear();
+                    Recorder.stopRecording();
+                    if (wasActive) restart(c, "Premium lisans sona erdi.");
+                } else if (after != null && (!oldCache.equals(Account.cacheKeyFor(c, after))
+                        || !before.pass.equals(after.pass))) {
+                    CacheStore.clear(c, oldCache); // eski panelin kanalları kalmasın
+                    GridActivity.PICKED.clear();
+                    if (wasActive) restart(c, "Premium yayın listesi güncellendi.");
+                }
+            });
         }, "license").start();
+    }
+
+    private static boolean isActive(Context c) {
+        ProfileStore.Profile p = ProfileStore.active(c);
+        return p != null && ID.equals(p.id);
+    }
+
+    /** Bellekteki kanalları ve açık ekranları bırakıp ana ekrandan yeniden başlar. */
+    private static void restart(Context c, String message) {
+        Repository.get(c).reloadAccount();
+        Toast.makeText(c, message, Toast.LENGTH_LONG).show();
+        c.startActivity(new android.content.Intent(c, MainActivity.class)
+                .addFlags(android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK
+                        | android.content.Intent.FLAG_ACTIVITY_NEW_TASK));
     }
 
     static void addButton(final Activity a) {
@@ -119,7 +190,7 @@ final class License {
                         return;
                     }
                     new Thread(() -> {
-                        final int code = activate(a.getApplicationContext(), key);
+                        final int code = activate(a.getApplicationContext(), key, false);
                         a.runOnUiThread(() -> {
                             String msg = code == 200 ? "Premium etkinleştirildi."
                                     : code == 403 ? "Lisans geçersiz, süresi dolmuş ya da başka cihazda."
@@ -128,6 +199,7 @@ final class License {
                             Toast.makeText(a, msg, Toast.LENGTH_LONG).show();
                             if (code != 200 || a.isFinishing()) return;
                             ProfileStore.setActive(a, ID);
+                            Repository.get(a).reloadAccount();
                             a.startActivity(new android.content.Intent(a, MainActivity.class)
                                     .addFlags(android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK
                                             | android.content.Intent.FLAG_ACTIVITY_NEW_TASK));

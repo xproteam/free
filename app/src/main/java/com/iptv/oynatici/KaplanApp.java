@@ -8,11 +8,11 @@ public class KaplanApp extends Application {
     public void onCreate() {
         super.onCreate();
         Extras.applyUserAgent(this);
-        License.revalidate(this);
         registerActivityLifecycleCallbacks(new ActivityLifecycleCallbacks() {
             @Override public void onActivityCreated(android.app.Activity a, android.os.Bundle b) { }
             @Override public void onActivityStarted(android.app.Activity a) { }
             @Override public void onActivityResumed(android.app.Activity a) {
+                License.resumed(a);
                 if (!Ui.isTv(a)) return;
                 final android.view.View root = a.getWindow().getDecorView();
                 if (root.getTag() != null) return;
@@ -20,7 +20,7 @@ public class KaplanApp extends Application {
                 root.getViewTreeObserver().addOnGlobalLayoutListener(() -> hoverFocus(root));
                 hoverFocus(root);
             }
-            @Override public void onActivityPaused(android.app.Activity a) { }
+            @Override public void onActivityPaused(android.app.Activity a) { License.paused(); }
             @Override public void onActivityStopped(android.app.Activity a) { }
             @Override public void onActivitySaveInstanceState(android.app.Activity a, android.os.Bundle b) { }
             @Override public void onActivityDestroyed(android.app.Activity a) { }
