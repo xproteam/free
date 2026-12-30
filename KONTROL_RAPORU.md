@@ -279,3 +279,32 @@
 ---
 # v7.9.0
 - Telefondan QR ile giriş, kanal/kategori kilidi, uygulama içi güncelleme.
+
+---
+# v8.0.0 değişiklikleri
+**Yeni**
+- Çocuk modu: yalnızca seçilen kategoriler (liste, arama, favori, geçmiş, «Devam et», oynatıcı); Ayarlar ve Listeler PIN ister (`ChildMode`)
+- Bağlantı testi: sunucu yanıtı, örnek kanal, film dosyasıyla indirme hızı (`ConnectionTest`)
+- Son aramalar (`RecentSearches`)
+- Yeni renk paleti (nötr koyu zemin, canlı turuncu), yenilenen ana ekran kutuları
+
+**Düzeltmeler**
+- Kilitli dizinin bölümü geçmişten PIN'siz açılabiliyordu
+- Arşiv (catch-up) kaydı kanalın kategori kilidini taşımıyordu
+- Yedekte favori sırası ve kilitler yoktu
+- Giriş düğmesinin odak rengi tema rengine uymuyordu
+- «Devam» satırı kilitli içeriğin adını gösteriyordu
+- Geçmişte dizi bölümünün hangi diziye ait olduğu görünmüyordu
+
+Not: APK bu ortamda derlenemedi; Java ve kaynak derlemesi sahte kütüphane tanımlarıyla denetlendi, cihazda denenmedi.
+
+---
+# v8.1.0 değişiklikleri
+- Sakin, mat renk paleti (kum turuncusu; mavi, yeşil, mor da yumuşatıldı)
+- Ana ekran yeniden çizildi: telefon dikey, telefon yatay ve TV için ayrı düzen (`activity_main*.xml`)
+- Liste ekranı: TV için ayrı düzen ve büyük öğeler; telefonda tek kategori satırı, simgeli alt menü
+- Ayarlar başlıklı gruplara ayrıldı; TV için ayrı düzen
+- Liste satırlarındaki renk çubuğu ve rozetler kaldırıldı
+- Ekrandaki eski «v6.9.1» yazısı yerine gerçek sürüm numarası
+
+Not: APK derlenemedi ve görünüm cihazda denenmedi.

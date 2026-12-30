@@ -11,8 +11,8 @@
     android:focusable="true"
     android:stateListAnimator="@animator/focus_zoom"
     app:cardBackgroundColor="@color/dk_131a28"
-    app:cardCornerRadius="15dp"
-    app:cardElevation="3dp"
+    app:cardCornerRadius="12dp"
+    app:cardElevation="0dp"
     android:foreground="@drawable/fg_focusable">
 
     <LinearLayout
@@ -24,6 +24,7 @@
 
         <View
             android:id="@+id/accentBar"
+            android:visibility="gone"
             android:layout_width="4dp"
             android:layout_height="56dp"
             android:background="@color/accent"
@@ -31,8 +32,8 @@
 
         <ImageView
             android:id="@+id/ivLogo"
-            android:layout_width="60dp"
-            android:layout_height="60dp"
+            android:layout_width="52dp"
+            android:layout_height="52dp"
             android:background="@drawable/bg_logo_placeholder"
             android:padding="2dp"
             android:scaleType="centerCrop"
@@ -50,9 +51,8 @@
             android:maxLines="3"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:textColor="#F1F5FB"
+                android:textColor="#F5F5F7"
                 android:textSize="15sp"
-                android:textStyle="bold"
                 android:ellipsize="end" />
 
             <TextView
@@ -60,7 +60,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="4dp"
-                android:textColor="#9AA8C0"
+                android:textColor="#A9ADBC"
                 android:textSize="12sp"
                 android:maxLines="1"
                 android:ellipsize="end" />
@@ -68,6 +68,7 @@
 
         <TextView
             android:id="@+id/tvBadge"
+            android:visibility="gone"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginStart="8dp"
@@ -87,7 +88,7 @@
             android:layout_height="44dp"
             android:gravity="center"
             android:text="☆"
-            android:textColor="#6B7992"
+            android:textColor="#747989"
             android:textSize="22sp"
             android:clickable="true"
             android:focusable="true"

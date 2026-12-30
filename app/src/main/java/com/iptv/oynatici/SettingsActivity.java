@@ -35,9 +35,16 @@ public class SettingsActivity extends BaseActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        setContentView(R.layout.activity_settings);
+        setContentView(Ui.isTv(this) ? R.layout.activity_settings_tv : R.layout.activity_settings);
+        if (Ui.isTv(this)) findViewById(R.id.rowPreviewMobile).setVisibility(android.view.View.GONE);
 
+        ChildMode.gate(this);
         final Repository repo = Repository.get(this);
+        final android.widget.TextView tvChild = findViewById(R.id.tvChildVal);
+        final Runnable showChild = () -> tvChild.setText(ChildMode.enabled(this) ? "Açık" : "Kapalı");
+        showChild.run();
+        findViewById(R.id.rowChild).setOnClickListener(v -> ChildMode.configure(this, showChild));
+        findViewById(R.id.rowTest).setOnClickListener(v -> ConnectionTest.show(this));
         final SwitchCompat sw = findViewById(R.id.swLimit);
         sw.setChecked(Settings.limitToDisplay(this));
 
@@ -60,6 +67,8 @@ public class SettingsActivity extends BaseActivity {
                                 Toast.LENGTH_SHORT).show();
                     } else if (ParentalLock.checkPin(this, pin)) {
                         ParentalLock.disable(this);
+                        ChildMode.disable(this);
+                        ((android.widget.TextView) findViewById(R.id.tvChildVal)).setText("Kapalı");
                         swParental.setChecked(false);
                         Toast.makeText(this, "Yetişkin içerik kilidi kapatıldı.", Toast.LENGTH_SHORT).show();
                     } else {

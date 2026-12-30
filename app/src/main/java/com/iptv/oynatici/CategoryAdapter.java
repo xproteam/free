@@ -69,7 +69,7 @@ public class CategoryAdapter extends RecyclerView.Adapter<CategoryAdapter.VH> {
     @NonNull
     @Override
     public VH onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
-        View v = LayoutInflater.from(parent.getContext()).inflate(R.layout.item_category, parent, false);
+        View v = LayoutInflater.from(parent.getContext()).inflate(Ui.isTv(parent.getContext()) ? R.layout.item_category_tv : R.layout.item_category, parent, false);
         return new VH(v);
     }
 
@@ -83,8 +83,8 @@ public class CategoryAdapter extends RecyclerView.Adapter<CategoryAdapter.VH> {
         holder.tvCount.setText(String.valueOf(e.count));
         boolean selected = e.id.equals(selectedId);
         holder.itemView.setBackgroundResource(selected ? R.drawable.bg_cat_selected : 0);
-        holder.tvName.setTextColor(selected ? 0xFFFFFFFF : 0xFFC6D0E2);
-        holder.tvCount.setTextColor(selected ? 0xFFFFFFFF : 0xFF7F8DA6);
+        holder.tvName.setTextColor(selected ? 0xFFFFFFFF : 0xFFCDD0DA);
+        holder.tvCount.setTextColor(selected ? 0xFFFFFFFF : 0xFF858A99);
         holder.itemView.setOnClickListener(v -> {
             if (listener != null) listener.onCategorySelected(e.id);
         });

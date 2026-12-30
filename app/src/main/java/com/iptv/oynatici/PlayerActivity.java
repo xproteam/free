@@ -705,6 +705,12 @@ public class PlayerActivity extends AppCompatActivity {
             return;
         }
 
+        if (ChildMode.blocks(this, current)) {
+            Toast.makeText(this, "Bu içerik çocuk modunda kapalı.", Toast.LENGTH_SHORT).show();
+            finish();
+            return;
+        }
+
         if (pinDialog != null) {
             pinDialog.setOnDismissListener(null);
             pinDialog.dismiss();
@@ -718,7 +724,7 @@ public class PlayerActivity extends AppCompatActivity {
             refreshTitle();
             final StreamItem wanted = current;
             pinDialog = LockStore.ask(this, () -> {
-                LockStore.unlock(wanted);
+                LockStore.unlock(this, wanted);
                 loadCurrent();
             }, this::finish);
             return;
@@ -1433,7 +1439,7 @@ public class PlayerActivity extends AppCompatActivity {
         }
         List<StreamItem> queue = new ArrayList<>();
         queue.add(new StreamItem(StreamItem.Kind.VOD, CatchUp.ID_PREFIX + channel.id + ":" + p.start,
-                channel.name + " • " + p.title, "", channel.categoryName, channel.icon, "ts", "", url));
+                channel.name + " • " + p.title, channel.categoryId, channel.categoryName, channel.icon, "ts", "", url));
         closePanel();
         stopPlayback(); // tampon ayarları canlıdan kayda göre yeniden kurulsun
         PlaybackQueue.set(queue, 0);

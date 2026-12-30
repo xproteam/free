@@ -9,7 +9,7 @@
     android:stateListAnimator="@animator/focus_zoom"
     android:foreground="@drawable/fg_focusable"
     app:cardBackgroundColor="@color/dk_162033"
-    app:cardCornerRadius="16dp"
+    app:cardCornerRadius="12dp"
     app:cardElevation="0dp">
 
     <LinearLayout
@@ -53,7 +53,7 @@
             android:ellipsize="end"
             android:gravity="center"
             android:padding="6dp"
-            android:textColor="#F1F5FB"
+            android:textColor="#F5F5F7"
             android:textSize="11sp" />
     </LinearLayout>
 </androidx.cardview.widget.CardView>

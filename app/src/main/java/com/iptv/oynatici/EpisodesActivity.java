@@ -30,6 +30,8 @@ public class EpisodesActivity extends BaseActivity implements MediaAdapter.Liste
     public static final String EXTRA_SERIES_ID = "series_id";
     public static final String EXTRA_NAME = "series_name";
     public static final String EXTRA_ICON = "series_icon";
+    public static final String EXTRA_CAT_ID = "series_cat_id";
+    public static final String EXTRA_CAT_NAME = "series_cat_name";
 
     private final ExecutorService io = Executors.newSingleThreadExecutor();
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
@@ -268,7 +270,16 @@ public class EpisodesActivity extends BaseActivity implements MediaAdapter.Liste
     public void onItemClick(StreamItem item) {
         // Kuyruk tüm bölümleri içerir: bölüm bitince sonraki bölüm (ve sezon) otomatik açılır
         int idx = allEpisodes.indexOf(item);
-        PlaybackQueue.set(new ArrayList<>(allEpisodes), Math.max(idx, 0));
+        String catId = getIntent().getStringExtra(EXTRA_CAT_ID);
+        String catName = getIntent().getStringExtra(EXTRA_CAT_NAME);
+        String series = getIntent().getStringExtra(EXTRA_NAME);
+        List<StreamItem> queue = new ArrayList<>();
+        for (StreamItem e : allEpisodes) {
+            queue.add(new StreamItem(e.kind, e.id, series == null ? e.name : series + " • " + e.name,
+                    catId, catName, e.icon, e.ext, e.rating, e.directUrl));
+        }
+        LockStore.link(this, queue, getIntent().getStringExtra(EXTRA_SERIES_ID));
+        PlaybackQueue.set(queue, Math.max(idx, 0));
         startActivity(new Intent(this, PlayerActivity.class));
     }
 

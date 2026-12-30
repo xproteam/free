@@ -39,6 +39,7 @@ public class SourcesActivity extends BaseActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_sources);
+        ChildMode.gate(this);
 
         tvTitle = findViewById(R.id.tvSourcesTitle);
         tvHint = findViewById(R.id.tvSourcesHint);

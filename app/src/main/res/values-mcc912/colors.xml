@@ -1,20 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Tema rengi: ThemeColor sınıfı mcc=912 (tam siyah) ile seçer -->
 <resources>
-    <color name="accent">#3DD68C</color>
-    <color name="accent_a00">#003DD68C</color>
-    <color name="accent_a26">#263DD68C</color>
-    <color name="accent_a38">#383DD68C</color>
-    <color name="accent_ab3">#B33DD68C</color>
-    <color name="accent_ae6">#E63DD68C</color>
-    <color name="accent_dark">#27A86B</color>
-    <color name="accent_dark_acc">#CC27A86B</color>
-    <color name="accent_deep">#20875A</color>
-    <color name="accent_rating_ae6">#E61C8F58</color>
-    <color name="accent_soft">#1D8A56</color>
-    <color name="accent_soft_a14">#141D8A56</color>
-    <color name="accent_soft_a40">#401D8A56</color>
-    <color name="on_accent">#04160D</color>
+    <color name="accent">#7FB096</color>
+    <color name="accent_a00">#007FB096</color>
+    <color name="accent_a26">#267FB096</color>
+    <color name="accent_a38">#387FB096</color>
+    <color name="accent_ab3">#B37FB096</color>
+    <color name="accent_ae6">#E67FB096</color>
+    <color name="accent_dark">#64957B</color>
+    <color name="accent_dark_acc">#CC64957B</color>
+    <color name="accent_deep">#4B735F</color>
+    <color name="accent_rating_ae6">#E64B735F</color>
+    <color name="accent_soft">#446656</color>
+    <color name="accent_soft_a14">#14446656</color>
+    <color name="accent_soft_a40">#40446656</color>
+    <color name="on_accent">#07150E</color>
     <color name="dk_070a12">#000000</color>
     <color name="dk_090d16">#000000</color>
     <color name="dk_0a0f1a">#000000</color>

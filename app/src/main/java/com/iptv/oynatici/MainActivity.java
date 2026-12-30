@@ -49,7 +49,8 @@ public class MainActivity extends BaseActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        setContentView(R.layout.activity_main);
+        setContentView(Ui.isTv(this) ? R.layout.activity_main_tv : R.layout.activity_main);
+        Ui.showVersion(this, findViewById(R.id.tvVersion));
 
         repo = Repository.get(this);
 
@@ -117,6 +118,7 @@ public class MainActivity extends BaseActivity {
     protected void onStart() {
         super.onStart();
         LockStore.lockAll(); // ana ekrana dönünce açılan kilitler kapanır
+        ChildMode.lockAdmin();
         resumeBundle = null; // oynatıcıdan dönünce «Devam et» yeniden hesaplansın
         repo.addListener(repoListener);
         updateUi();
@@ -164,30 +166,31 @@ public class MainActivity extends BaseActivity {
         if (!d.accountInfo.isEmpty()) {
             label += "   " + d.accountInfo;
         }
+        if (ChildMode.enabled(this)) label = "🧒 Çocuk modu   " + label;
         tvAccount.setText(label);
         updateResume(d, acc);
 
         if (repo.isLoading()) {
             progressBar.setVisibility(View.VISIBLE);
-            tvStatus.setTextColor(0xFF9AA8C0);
+            tvStatus.setTextColor(0xFFA0A4AD);
             tvStatus.setText(repo.getMessage());
         } else {
             progressBar.setVisibility(View.GONE);
             if (!repo.getError().isEmpty()) {
-                tvStatus.setTextColor(0xFFFF6B6B);
+                tvStatus.setTextColor(0xFFD98080);
                 tvStatus.setText("Hata: " + repo.getError());
             } else if (!acc.hasSource()) {
-                tvStatus.setTextColor(0xFF9AA8C0);
+                tvStatus.setTextColor(0xFFA0A4AD);
                 tvStatus.setText("Başlamak için «Listeler» kutusuna dokun.");
             } else if (d.total() == 0) {
-                tvStatus.setTextColor(0xFF9AA8C0);
+                tvStatus.setTextColor(0xFFA0A4AD);
                 tvStatus.setText("Liste boş. «Yenile» kutusuna dokun.");
             } else {
                 if (Ui.isOnline(this)) {
-                    tvStatus.setTextColor(0xFF5FD38D);
+                    tvStatus.setTextColor(0xFF86B89A);
                     tvStatus.setText("Hazır • " + d.total() + " içerik");
                 } else {
-                    tvStatus.setTextColor(0xFFFFB347);
+                    tvStatus.setTextColor(0xFFCFAE74);
                     tvStatus.setText("Çevrimdışı • kayıtlı liste gösteriliyor (" + d.total() + " içerik)");
                 }
             }
@@ -196,7 +199,7 @@ public class MainActivity extends BaseActivity {
         if (!repo.isLoading() && repo.getError().isEmpty() && acc.isXtream()) {
             long left = Subscription.daysLeft(d.accountInfo, java.util.Calendar.getInstance());
             if (left <= 7) {
-                tvStatus.setTextColor(0xFFFFB347);
+                tvStatus.setTextColor(0xFFCFAE74);
                 tvStatus.setText(left < 0 ? "Abonelik süresi dolmuş görünüyor."
                         : left == 0 ? "Abonelik bugün bitiyor!" : "Abonelik " + left + " gün sonra bitiyor.");
             }
@@ -235,7 +238,7 @@ public class MainActivity extends BaseActivity {
         if (resumeItem == null) {
             tvResume.setVisibility(View.GONE);
         } else {
-            tvResume.setText("▶  Devam: " + resumeItem.name);
+            tvResume.setText("▶  Devam: " + (LockStore.blocked(this, resumeItem) ? "🔒 Kilitli içerik" : resumeItem.name));
             tvResume.setVisibility(View.VISIBLE);
         }
         if (freshLaunch) {

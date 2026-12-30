@@ -91,9 +91,10 @@ public class MediaAdapter extends RecyclerView.Adapter<MediaAdapter.MediaViewHol
     @NonNull
     @Override
     public MediaViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
-        int layout = style == STYLE_POSTER ? R.layout.item_poster
-                : (style == STYLE_CHANNEL ? R.layout.item_channel : R.layout.item_media);
         tvMode = Ui.isTv(parent.getContext());
+        int layout = style == STYLE_POSTER ? (tvMode ? R.layout.item_poster_tv : R.layout.item_poster)
+                : style == STYLE_CHANNEL ? (tvMode ? R.layout.item_channel_tv : R.layout.item_channel)
+                : (tvMode ? R.layout.item_media_tv : R.layout.item_media);
         View v = LayoutInflater.from(parent.getContext()).inflate(layout, parent, false);
         return new MediaViewHolder(v);
     }
@@ -122,8 +123,9 @@ public class MediaAdapter extends RecyclerView.Adapter<MediaAdapter.MediaViewHol
             boolean fav = favorites.contains(item);
             boolean row = style == STYLE_ROW;
             holder.tvFav.setText(fav ? "♥" : (row ? "☆" : "♡"));
-            holder.tvFav.setTextColor(fav ? (row ? 0xFFD9B44A : 0xFFE0687A)
-                    : (row ? 0xFF7F8DA6 : 0xFFFFFFFF));
+            holder.tvFav.setTextColor(fav
+                    ? holder.itemView.getResources().getColor(R.color.accent)
+                    : (row ? 0xFF6E727B : 0xFFFFFFFF));
         }
 
         holder.itemView.setOnClickListener(v -> {
@@ -205,9 +207,9 @@ public class MediaAdapter extends RecyclerView.Adapter<MediaAdapter.MediaViewHol
 
     private void bindRow(MediaViewHolder holder, StreamItem item) {
         if (item.kind == StreamItem.Kind.LIVE) {
-            holder.accentBar.setBackgroundColor(0xFFF2711C);
+            holder.accentBar.setBackgroundColor(0xFFB97C52);
             holder.tvBadge.setText("CANLI");
-            holder.tvBadge.setTextColor(0xFFFF8A3D);
+            holder.tvBadge.setTextColor(0xFFD6966A);
         } else if (item.kind == StreamItem.Kind.VOD) {
             holder.accentBar.setBackgroundColor(0xFF7C5CE6);
             holder.tvBadge.setText("FİLM");

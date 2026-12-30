@@ -73,6 +73,10 @@ public final class BackupManager {
                 for (String k : fk) fav.put(k);
             }
             o.put("fav", fav);
+            o.put("favOrder", prefs(c, "iptv_favorites_" + scope).getString("order", ""));
+            JSONArray child = new JSONArray();
+            for (String k : ChildMode.allowed(c, scope)) child.put(k);
+            o.put("child", child);
 
             String h = hist.getString(scope, "");
             if (h != null && !h.isEmpty()) o.put("hist", h);
@@ -97,6 +101,19 @@ public final class BackupManager {
         par.put("on", ps.getBoolean("on", false));
         par.put("pin", ps.getString("pin", ""));
         root.put("parental", par);
+        JSONObject locks = new JSONObject();
+        for (Map.Entry<String, ?> e : prefs(c, "iptv_locks").getAll().entrySet()) {
+            Object v = e.getValue();
+            if (v instanceof Set) {
+                JSONArray a = new JSONArray();
+                for (Object k : (Set<?>) v) a.put(String.valueOf(k));
+                locks.put(e.getKey(), a);
+            } else if (v instanceof String) {
+                locks.put(e.getKey(), v);
+            }
+        }
+        root.put("locks", locks);
+        root.put("childOn", ChildMode.sp(c).getBoolean("on", false));
         return root.toString();
     }
 
@@ -172,6 +189,15 @@ public final class BackupManager {
                 }
                 prefs(c, "iptv_favorites_" + scope).edit().putStringSet("keys", keys).apply();
                 sum.favorites += keys.size();
+                String order = o.optString("favOrder", "");
+                if (!order.isEmpty()) prefs(c, "iptv_favorites_" + scope).edit().putString("order", order).apply();
+                JSONArray child = o.optJSONArray("child");
+                // Cihazda çocuk modu açıksa izinli liste yedekle genişletilemez
+                if (child != null && child.length() > 0 && !ChildMode.enabled(c)) {
+                    Set<String> ok = new HashSet<>();
+                    for (int k = 0; k < child.length(); k++) ok.add(child.getString(k));
+                    ChildMode.sp(c).edit().putStringSet("allowed_" + scope, ok).apply();
+                }
 
                 String hist = o.optString("hist", "");
                 if (!hist.isEmpty()) prefs(c, "iptv_history").edit().putString(scope, hist).apply();
@@ -204,6 +230,27 @@ public final class BackupManager {
                 }
                 e.apply();
             }
+
+            // Kilitler eklenir, cihazdaki mevcut kilitler silinmez
+            JSONObject locks = root.optJSONObject("locks");
+            if (locks != null) {
+                SharedPreferences lp = prefs(c, "iptv_locks");
+                SharedPreferences.Editor le = lp.edit();
+                Iterator<String> it = locks.keys();
+                while (it.hasNext()) {
+                    String k = it.next();
+                    JSONArray a = locks.optJSONArray(k);
+                    if (a != null) {
+                        Set<String> merged = new HashSet<>(lp.getStringSet(k, new HashSet<String>()));
+                        for (int j = 0; j < a.length(); j++) merged.add(a.getString(j));
+                        le.putStringSet(k, merged);
+                    } else {
+                        le.putString(k, locks.optString(k, ""));
+                    }
+                }
+                le.apply();
+            }
+            if (root.optBoolean("childOn", false)) ChildMode.sp(c).edit().putBoolean("on", true).apply();
 
             JSONObject par = root.optJSONObject("parental");
             // Cihazda kilit açıksa korunur: kilitsiz bir yedek yükleyerek PIN atlatılamasın

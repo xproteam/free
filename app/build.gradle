@@ -11,8 +11,8 @@ android {
         minSdk 21
         targetSdk 34
         resValue "string", "update_repo", System.getenv("GITHUB_REPOSITORY") ?: "xproteam/free"
-        versionCode 29
-        versionName "7.9.0"
+        versionCode 31
+        versionName "8.1.0"
     }
 
     // Güncellemeler üst üste kurulabilsin diye sabit imza (GitHub secret'larından gelir)

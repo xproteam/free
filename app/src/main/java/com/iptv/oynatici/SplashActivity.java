@@ -35,6 +35,7 @@ public class SplashActivity extends AppCompatActivity {
             setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
         }
         setContentView(R.layout.activity_splash);
+        Ui.showVersion(this, findViewById(R.id.tvVersion));
         Ui.hideSystemBars(getWindow());
 
         playIntroAnimation();

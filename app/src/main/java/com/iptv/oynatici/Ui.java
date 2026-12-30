@@ -44,6 +44,16 @@ public final class Ui {
         else showSystemBars(a.getWindow());
     }
 
+    /** Sürüm numarası elle yazılmaz; paketten okunur. */
+    static void showVersion(Context c, android.widget.TextView tv) {
+        if (tv == null) return;
+        try {
+            tv.setText("v" + c.getPackageManager().getPackageInfo(c.getPackageName(), 0).versionName);
+        } catch (android.content.pm.PackageManager.NameNotFoundException e) {
+            tv.setText("");
+        }
+    }
+
     /** Cihaz şu an internete bağlı mı? */
     @SuppressWarnings("deprecation")
     public static boolean isOnline(Context c) {

@@ -64,12 +64,25 @@ final class LockStore {
         Set<String> s = all(c);
         String item = itemKey(i);
         String cat = categoryKey(i.kind, i.categoryId);
-        return (s.contains(item) && !OPEN.contains(item)) || (s.contains(cat) && !OPEN.contains(cat));
+        String parent = sp(c).getString("p" + i.favKey().hashCode(), null);
+        return (s.contains(item) && !OPEN.contains(item)) || (s.contains(cat) && !OPEN.contains(cat))
+                || (parent != null && s.contains(parent) && !OPEN.contains(parent));
     }
 
-    static void unlock(StreamItem i) {
+    static void unlock(Context c, StreamItem i) {
+        String parent = sp(c).getString("p" + i.favKey().hashCode(), null);
+        if (parent != null) OPEN.add(parent);
         OPEN.add(itemKey(i));
         OPEN.add(categoryKey(i.kind, i.categoryId));
+    }
+
+    /** Bölümleri ait oldukları diziye bağlar: dizi kilitliyse geçmişten açarken de PIN istenir. */
+    static void link(Context c, java.util.List<StreamItem> episodes, String seriesId) {
+        if (seriesId == null) return;
+        String series = "i|" + StreamItem.Kind.SERIES.name() + "|" + seriesId;
+        SharedPreferences.Editor e = sp(c).edit();
+        for (StreamItem ep : episodes) e.putString("p" + ep.favKey().hashCode(), series);
+        e.apply();
     }
 
     static void lockAll() {

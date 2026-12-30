@@ -43,6 +43,19 @@
             android:layout_height="wrap_content"
             android:textColor="@color/text_secondary"
             android:textSize="12sp" />
+        <TextView
+            android:id="@+id/btnSort"
+            android:layout_width="wrap_content"
+            android:layout_height="36dp"
+            android:layout_marginStart="10dp"
+            android:gravity="center"
+            android:paddingStart="12dp"
+            android:paddingEnd="12dp"
+            android:background="@drawable/bg_button_soft"
+            android:textColor="@color/text_primary"
+            android:textSize="12sp"
+            android:clickable="true"
+            android:focusable="true" />
     </LinearLayout>
 
     <!-- Arama -->
@@ -62,12 +75,12 @@
         android:background="@drawable/bg_search_field"
         android:drawableStart="@drawable/ic_search"
         android:drawablePadding="8dp"
-        android:drawableTint="#9AA8C0"
+        android:drawableTint="#A9ADBC"
         android:paddingStart="12dp"
         android:paddingEnd="12dp"
         android:hint="Ara..."
         android:textColor="#FFFFFF"
-        android:textColorHint="#6B7992"
+        android:textColorHint="#747989"
         android:textSize="14sp"
         android:inputType="text"
         android:imeOptions="actionSearch"
@@ -87,63 +100,43 @@
             android:focusable="true" />
     </LinearLayout>
 
-    <!-- Kategori seçici + sıralama -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginStart="12dp"
-        android:layout_marginEnd="12dp"
         android:layout_marginTop="8dp"
+        android:gravity="center_vertical"
         android:orientation="horizontal">
 
         <TextView
             android:id="@+id/btnCategories"
-            android:layout_width="0dp"
-            android:layout_height="40dp"
-            android:layout_weight="1"
+            android:layout_width="40dp"
+            android:layout_height="38dp"
             android:layout_marginEnd="8dp"
-            android:gravity="center_vertical"
-            android:paddingStart="14dp"
-            android:paddingEnd="14dp"
-            android:text="☰  Tüm kategoriler  ▾"
-            android:textColor="@color/text_primary"
-            android:textSize="13sp"
-            android:maxLines="1"
-            android:ellipsize="end"
-            android:background="@drawable/bg_button_soft"
-            android:clickable="true"
-            android:focusable="true" />
-
-        <TextView
-            android:id="@+id/btnSort"
-            android:layout_width="wrap_content"
-            android:layout_height="40dp"
             android:gravity="center"
-            android:paddingStart="12dp"
-            android:paddingEnd="12dp"
-            android:background="@drawable/bg_button_soft"
+            android:text="☰"
             android:textColor="@color/text_primary"
-            android:textSize="12sp"
+            android:textSize="15sp"
+            android:background="@drawable/bg_button_soft"
             android:clickable="true"
             android:focusable="true" />
-    </LinearLayout>
 
-    <HorizontalScrollView
-        android:id="@+id/chipScroll"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="6dp"
-        android:scrollbars="none"
-        android:visibility="gone">
-
-        <LinearLayout
-            android:id="@+id/chipRow"
-            android:layout_width="wrap_content"
+        <HorizontalScrollView
+            android:id="@+id/chipScroll"
+            android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:paddingStart="12dp"
-            android:paddingEnd="12dp" />
-    </HorizontalScrollView>
+            android:layout_weight="1"
+            android:scrollbars="none"
+            android:visibility="gone">
+
+            <LinearLayout
+                android:id="@+id/chipRow"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:paddingEnd="12dp" />
+        </HorizontalScrollView>
+    </LinearLayout>
 
     <ProgressBar
         android:id="@+id/browseProgress"
@@ -334,46 +327,58 @@
         <TextView
             android:id="@+id/navLive"
             android:layout_width="0dp"
-            android:layout_height="52dp"
+            android:layout_height="58dp"
             android:layout_weight="1"
             android:gravity="center"
-            android:text="📺\nCanlı TV"
+            android:text="Canlı TV"
+            android:drawableTop="@drawable/ic_live_tv"
+            android:drawableTint="@color/text_secondary"
+            android:paddingTop="6dp"
             android:textColor="@color/text_secondary"
-            android:textSize="12sp"
+            android:textSize="11sp"
             android:clickable="true"
             android:focusable="true" />
 
         <TextView
             android:id="@+id/navMovies"
             android:layout_width="0dp"
-            android:layout_height="52dp"
+            android:layout_height="58dp"
             android:layout_weight="1"
             android:gravity="center"
-            android:text="🎬\nFilmler"
+            android:text="Filmler"
+            android:drawableTop="@drawable/ic_movie"
+            android:drawableTint="@color/text_secondary"
+            android:paddingTop="6dp"
             android:textColor="@color/text_secondary"
-            android:textSize="12sp"
+            android:textSize="11sp"
             android:clickable="true"
             android:focusable="true" />
 
         <TextView
             android:id="@+id/navSeries"
             android:layout_width="0dp"
-            android:layout_height="52dp"
+            android:layout_height="58dp"
             android:layout_weight="1"
             android:gravity="center"
-            android:text="🎞\nDiziler"
+            android:text="Diziler"
+            android:drawableTop="@drawable/ic_series"
+            android:drawableTint="@color/text_secondary"
+            android:paddingTop="6dp"
             android:textColor="@color/text_secondary"
-            android:textSize="12sp"
+            android:textSize="11sp"
             android:clickable="true"
             android:focusable="true" />
 
         <TextView
             android:id="@+id/navFav"
             android:layout_width="0dp"
-            android:layout_height="52dp"
+            android:layout_height="58dp"
             android:layout_weight="1"
             android:gravity="center"
-            android:text="♥\nFavoriler"
+            android:text="Favoriler"
+            android:drawableTop="@drawable/ic_favorite"
+            android:drawableTint="@color/text_secondary"
+            android:paddingTop="6dp"
             android:textColor="@color/text_secondary"
             android:textSize="12sp"
             android:clickable="true"

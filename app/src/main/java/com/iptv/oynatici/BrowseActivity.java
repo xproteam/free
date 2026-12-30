@@ -166,7 +166,7 @@ public class BrowseActivity extends BaseActivity
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        setContentView(R.layout.activity_browse);
+        setContentView(Ui.isTv(this) ? R.layout.activity_browse_tv : R.layout.activity_browse);
 
         repo = Repository.get(this);
 
@@ -290,6 +290,7 @@ public class BrowseActivity extends BaseActivity
                 handler.postDelayed(filterRunnable, SEARCH_DEBOUNCE_MS);
             }
         });
+        RecentSearches.attach(etSearch);
         etSearch.setOnEditorActionListener((v, actionId, event) -> {
             InputMethodManager imm = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
             if (imm != null) imm.hideSoftInputFromWindow(etSearch.getWindowToken(), 0);
@@ -408,6 +409,12 @@ public class BrowseActivity extends BaseActivity
         adultLive = ParentalLock.adultIds(d.liveCategories);
         adultVod = ParentalLock.adultIds(d.vodCategories);
         adultSeries = ParentalLock.adultIds(d.seriesCategories);
+        if (ChildMode.enabled(this)) {
+            Set<String> ok = ChildMode.allowed(this, repo.getAccount().cacheKey());
+            ChildMode.addBlocked(ok, d.liveItems, StreamItem.Kind.LIVE, adultLive);
+            ChildMode.addBlocked(ok, d.vodItems, StreamItem.Kind.VOD, adultVod);
+            ChildMode.addBlocked(ok, d.seriesItems, StreamItem.Kind.SERIES, adultSeries);
+        }
     }
 
     /** @param resetScroll yalnızca kategori/arama/sıralama değişince başa dön; veri güncellenince kaldığın yerde kal. */
@@ -635,7 +642,8 @@ public class BrowseActivity extends BaseActivity
                 break;
             }
         }
-        btnCategories.setText("☰  " + title + "  ▾");
+        btnCategories.setText("☰");
+        btnCategories.setContentDescription("Kategoriler: " + title);
     }
 
     /** Dikey düzende: aranabilir kategori listesi penceresi. */
@@ -718,6 +726,11 @@ public class BrowseActivity extends BaseActivity
             if (tab == null) return; // yatay düzende alt menü yok
             if (mode == values[i]) {
                 tab.setTextColor(getResources().getColor(R.color.accent));
+                android.graphics.drawable.Drawable top = tab.getCompoundDrawables()[1];
+                if (top != null) {
+                    top.mutate().setColorFilter(getResources().getColor(R.color.accent),
+                            android.graphics.PorterDuff.Mode.SRC_IN);
+                }
                 continue;
             }
             final String target = modes[i];
@@ -769,12 +782,13 @@ public class BrowseActivity extends BaseActivity
     public void onItemClick(StreamItem item) {
         if (LockStore.blocked(this, item)) {
             LockStore.ask(this, () -> {
-                LockStore.unlock(item);
+                LockStore.unlock(this, item);
                 itemsAdapter.notifyDataSetChanged();
                 onItemClick(item);
             }, null);
             return;
         }
+        RecentSearches.add(this, etSearch.getText().toString());
         Account account = repo.getAccount();
         if (item.isSeriesContainer()) {
             if (!account.isXtream() && !item.id.startsWith(SeriesGrouper.ID_PREFIX)) {
@@ -786,6 +800,8 @@ public class BrowseActivity extends BaseActivity
             i.putExtra(EpisodesActivity.EXTRA_SERIES_ID, item.id);
             i.putExtra(EpisodesActivity.EXTRA_NAME, item.name);
             i.putExtra(EpisodesActivity.EXTRA_ICON, item.icon);
+            i.putExtra(EpisodesActivity.EXTRA_CAT_ID, item.categoryId);
+            i.putExtra(EpisodesActivity.EXTRA_CAT_NAME, item.categoryName);
             startActivity(i);
             return;
         }
