@@ -179,6 +179,7 @@ public class SettingsActivity extends BaseActivity {
         ((android.widget.TextView) findViewById(R.id.tvUpdateVal)).setText(Updater.version(this));
         findViewById(R.id.rowUpdate).setOnClickListener(v -> Updater.check(this));
         Extras.addSettingsRows(this);
+        restorePosition(savedInstanceState);
 
         findViewById(R.id.btnBack).setOnClickListener(v -> finish());
         findViewById(R.id.rowLimit).setOnClickListener(v -> {
@@ -195,6 +196,34 @@ public class SettingsActivity extends BaseActivity {
             } else {
                 Toast.makeText(this, "Önbellek temizlendi.", Toast.LENGTH_SHORT).show();
             }
+        });
+    }
+
+    /** Tema, yazı boyutu gibi ayarlar ekranı yeniden kurar: kaydırma yeri ve seçili satır korunur. */
+    private android.widget.ScrollView scroller() {
+        android.view.ViewParent p = findViewById(R.id.rowUpdate).getParent();
+        while (p != null && !(p instanceof android.widget.ScrollView)) p = p.getParent();
+        return (android.widget.ScrollView) p;
+    }
+
+    @Override
+    protected void onSaveInstanceState(Bundle out) {
+        super.onSaveInstanceState(out);
+        android.widget.ScrollView s = scroller();
+        if (s != null) out.putInt("scrollY", s.getScrollY());
+        android.view.View f = getCurrentFocus();
+        if (f != null) out.putInt("focusId", f.getId());
+    }
+
+    private void restorePosition(Bundle state) {
+        final android.widget.ScrollView s = scroller();
+        if (state == null || s == null) return;
+        final int y = state.getInt("scrollY");
+        final int id = state.getInt("focusId", android.view.View.NO_ID);
+        s.post(() -> {
+            android.view.View f = id == android.view.View.NO_ID ? null : findViewById(id);
+            if (f != null) f.requestFocus();
+            s.scrollTo(0, y);
         });
     }
 

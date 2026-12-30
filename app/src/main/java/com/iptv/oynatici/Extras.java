@@ -63,6 +63,33 @@ final class Extras {
             applyUserAgent(a);
             ua.setText("Oynatıcı kimliği: " + UA_NAMES[uaIndex(a)]);
         });
+        row(a, parent, "İzleme geçmişini temizle").setOnClickListener(v ->
+                Ui.show(new AlertDialog.Builder(a).setTitle("Geçmiş silinsin mi?")
+                        .setMessage("Bu listenin «Son izlenenler» kayıtları silinir.")
+                        .setPositiveButton("Sil", (d, w) -> {
+                            HistoryStore.clear(a, Account.load(a).cacheKey());
+                            Toast.makeText(a, "Geçmiş temizlendi.", Toast.LENGTH_SHORT).show();
+                        })
+                        .setNegativeButton("Vazgeç", null).create()));
+        row(a, parent, "Kumanda tuşları").setOnClickListener(v -> info(a, "Kumanda tuşları",
+                "CH+ / CH−: kanal değiştir\nRakamlar: kanal numarasına git\nSon kanal: önceki kanala dön\n"
+                        + "Canlı yayında yukarı / aşağı: kanal değiştir\n"
+                        + "Film ve dizide sol / sağ: geri ve ileri sar\nKanala basılı tut: favori, kayıt, çoklu ekran"));
+        row(a, parent, "Uygulamayı paylaş").setOnClickListener(v -> {
+            android.content.Intent send = new android.content.Intent(android.content.Intent.ACTION_SEND)
+                    .setType("text/plain")
+                    .putExtra(android.content.Intent.EXTRA_TEXT, "Kaplan Player: https://github.com/"
+                            + a.getString(R.string.update_repo) + "/releases/latest");
+            try {
+                a.startActivity(android.content.Intent.createChooser(send, "Paylaş"));
+            } catch (android.content.ActivityNotFoundException e) {
+                Toast.makeText(a, "Paylaşılacak uygulama yok.", Toast.LENGTH_SHORT).show();
+            }
+        });
+        row(a, parent, "Hakkında").setOnClickListener(v -> info(a, "Kaplan Player",
+                "Sürüm: " + Updater.version(a) + "\nAndroid: " + android.os.Build.VERSION.RELEASE
+                        + "\nCihaz: " + android.os.Build.MANUFACTURER + " " + android.os.Build.MODEL
+                        + "\n\nBu uygulama bir oynatıcıdır; yayın listesi içermez."));
         row(a, parent, "Gizlenen kategorileri geri getir").setOnClickListener(v -> {
             // Kilitli kategoriler ayrı tutulur; yalnızca gizlenenler açılır
             SharedPreferences.Editor e = sp(a).edit();
@@ -70,6 +97,11 @@ final class Extras {
             e.apply();
             Toast.makeText(a, "Tüm kategoriler görünür.", Toast.LENGTH_SHORT).show();
         });
+    }
+
+    private static void info(Activity a, String title, String text) {
+        Ui.show(new AlertDialog.Builder(a).setTitle(title).setMessage(text)
+                .setPositiveButton("Tamam", null).create());
     }
 
     private static TextView row(Activity a, ViewGroup parent, String title) {
