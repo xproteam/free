@@ -59,7 +59,7 @@
         android:layout_height="wrap_content"
         android:layout_gravity="center"
         android:layout_marginTop="256dp"
-        android:text="Canlı TV, film ve dizi"
+        android:text="Canlı TV, film ve dizi • Güncellendi"
         android:textColor="@color/text_secondary"
         android:textSize="14sp"
         android:letterSpacing="0.05" />
