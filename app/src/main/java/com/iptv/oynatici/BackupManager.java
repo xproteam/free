@@ -53,6 +53,7 @@ public final class BackupManager {
 
         JSONArray profs = new JSONArray();
         for (ProfileStore.Profile p : ProfileStore.all(c)) {
+            if (License.ID.equals(p.id)) continue; // premium kaynak yedekle paylaşılmasın
             JSONObject o = new JSONObject();
             o.put("id", p.id);
             o.put("name", p.name);

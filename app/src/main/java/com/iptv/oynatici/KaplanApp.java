@@ -8,6 +8,7 @@ public class KaplanApp extends Application {
     public void onCreate() {
         super.onCreate();
         Extras.applyUserAgent(this);
+        License.revalidate(this);
         registerActivityLifecycleCallbacks(new ActivityLifecycleCallbacks() {
             @Override public void onActivityCreated(android.app.Activity a, android.os.Bundle b) { }
             @Override public void onActivityStarted(android.app.Activity a) { }

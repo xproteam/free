@@ -37,6 +37,10 @@ jobs:
             echo "KEYSTORE_FILE=$RUNNER_TEMP/kaplan.keystore" >> "$GITHUB_ENV"
           fi
 
+      - name: İmza uyarısı
+        if: env.KEYSTORE_FILE == ''
+        run: echo "::warning::KEYSTORE_BASE64 secret yok, sürüm yayınlanmayacak ve uygulama güncellemeyi göremeyecek."
+
       - name: Build Debug APK
         env:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
@@ -54,6 +58,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          VER=$(sed -n 's/.*versionName "\(.*\)".*/\1/p' app/build.gradle)
+          VER="8.2.$GITHUB_RUN_NUMBER"
           APK=app/build/outputs/apk/debug/app-debug.apk
           gh release create "v$VER" "$APK" --title "v$VER" --latest || gh release upload "v$VER" "$APK" --clobber

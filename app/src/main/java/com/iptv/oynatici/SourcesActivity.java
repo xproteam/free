@@ -47,6 +47,7 @@ public class SourcesActivity extends BaseActivity {
         llProfiles = findViewById(R.id.llProfiles);
 
         findViewById(R.id.btnBack).setOnClickListener(v -> finish());
+        License.addButton(this);
         findViewById(R.id.optXtream).setOnClickListener(v ->
                 loginLauncher.launch(new Intent(this, XtreamLoginActivity.class)));
         findViewById(R.id.optM3u).setOnClickListener(v ->
@@ -80,6 +81,11 @@ public class SourcesActivity extends BaseActivity {
                     ? "Xtream  •  " + p.user + "  •  " + Account.hostOnly(p.host)
                     : "M3U / M3U8  •  " + (p.m3uUrl.isEmpty() ? "yapıştırılan metin" : Account.hostOnly(p.m3uUrl));
             ((TextView) row.findViewById(R.id.tvProfSub)).setText(sub);
+            // Premium kaynağın sunucu bilgileri gösterilmez ve düzenlenmez
+            if (License.ID.equals(p.id)) {
+                ((TextView) row.findViewById(R.id.tvProfSub)).setText("Lisanslı premium yayınlar");
+                row.findViewById(R.id.btnProfEdit).setVisibility(View.GONE);
+            }
 
             row.setOnClickListener(v -> {
                 ProfileStore.setActive(this, p.id);

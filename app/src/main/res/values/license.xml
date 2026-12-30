@@ -1,0 +1,4 @@
+<resources>
+    <!-- Cloudflare Worker adresin, sonda / olmadan. Örn: https://kaplan-lisans.ADIN.workers.dev -->
+    <string name="license_server" translatable="false"></string>
+</resources>
