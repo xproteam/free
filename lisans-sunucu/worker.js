@@ -36,7 +36,9 @@ button{padding:9px 13px;border:1px solid #ffffff1c;border-radius:10px;background
 <input id=days type=number min=1 value=30 placeholder="Süre (gün)">
 <button class=go id=save>Lisans üret</button><button class=go id=cancel hidden>Vazgeç</button></section>
 <section class=panel><h2 id=count>Lisanslar</h2><input id=search placeholder="Ad veya kod ara"><div id=list></div></section>
-</div></div></div><div id=msg hidden></div>
+</div><section class=panel style="margin-top:16px"><h2>Duyuru ve destek</h2>
+<textarea id=ntext rows=3 maxlength=1000 placeholder="Tüm kullanıcılara gösterilecek duyuru (boş bırakırsan kapanır)" style="width:100%;padding:12px;border-radius:11px;background:#0c0b17;color:#fff;border:1px solid #ffffff1c;font:inherit"></textarea>
+<input id=nsupport maxlength=200 placeholder="Destek bilgisi (WhatsApp, Telegram, e-posta)"><button class=go id=nsave>Kaydet ve yayınla</button></section></div></div><div id=msg hidden></div>
 <script>
 var $=function(i){return document.getElementById(i)},items=[],editing='',timer;
 function say(t){$('msg').textContent=t;$('msg').hidden=false;clearTimeout(timer);timer=setTimeout(function(){$('msg').hidden=true},6000)}
@@ -63,7 +65,10 @@ async function act(b,done){if(await api(b)){say(done+' Listeye yansıması bir d
 function edit(i){editing=i?i.key:'';$('title').textContent=i?'Kaynağı değiştir: '+i.key:'Yeni lisans';$('save').textContent=i?'Kaynağı kaydet':'Lisans üret';
 $('cancel').hidden=!i;$('days').hidden=!!i;$('name').value=i?i.name||'':'';if(i)scrollTo(0,0)}
 $('mode').onchange=function(){var m=$('mode').value=='m3u';$('xt').hidden=m;$('url').hidden=!m};
-$('load').onclick=load;$('enter').onclick=load;$('out').onclick=function(){location.reload()};$('search').oninput=draw;$('cancel').onclick=function(){edit()};
+$('load').onclick=load;
+async function loadNotice(){var n=await api({action:'getnotice'});if(n){$('ntext').value=n.text||'';$('nsupport').value=n.support||''}}
+$('enter').addEventListener('click',loadNotice);$('password').addEventListener('keydown',function(e){if(e.key=='Enter')loadNotice()});
+$('nsave').onclick=async function(){if(await api({action:'notice',text:$('ntext').value.trim(),support:$('nsupport').value.trim()}))say('Yayınlandı. Kullanıcılar uygulamayı açınca görür.')};$('enter').onclick=load;$('out').onclick=function(){location.reload()};$('search').oninput=draw;$('cancel').onclick=function(){edit()};
 $('password').onkeydown=function(e){if(e.key=='Enter')load()};
 $('save').onclick=async function(){var b={action:editing?'source':'create',key:editing};
 ['name','mode','host','user','pass','url','days'].forEach(function(k){b[k]=$(k).value.trim()});b.host=b.host.replace(/[/]+$/,'');
@@ -74,6 +79,7 @@ say(d.lisans?'Yeni lisans: '+d.lisans:'Kaynak değiştirildi.');if(d.lisans)item
 export default {
   async fetch(req, env) {
     const path = new URL(req.url).pathname;
+    if (req.method === "GET" && path === "/api/notice") return json((await env.LIC.get("notice", "json")) || {});
     if (req.method === "GET") return new Response(PAGE, { headers: { "content-type": "text/html;charset=utf-8" } });
     const b = await req.json().catch(() => null);
     if (!b) return json({ error: "istek" }, 400);
@@ -94,6 +100,11 @@ export default {
       return json({ ...rec.source, expires: rec.expires });
     }
     if (path !== "/api/admin" || !env.ADMIN_PASSWORD || b.password !== env.ADMIN_PASSWORD) return fail();
+    if (b.action === "getnotice") return json((await env.LIC.get("notice", "json")) || {});
+    if (b.action === "notice") {
+      await env.LIC.put("notice", JSON.stringify({ text: String(b.text || "").slice(0, 1000), support: String(b.support || "").slice(0, 200) }));
+      return json({ tamam: true });
+    }
     if (b.action === "list") {
       const items = [];
       let cursor;

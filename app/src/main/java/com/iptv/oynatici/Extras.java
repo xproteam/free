@@ -86,6 +86,8 @@ final class Extras {
                 Toast.makeText(a, "Paylaşılacak uygulama yok.", Toast.LENGTH_SHORT).show();
             }
         });
+        row(a, parent, "Destek / iletişim").setOnClickListener(v -> info(a, "Destek",
+                Notice.support(a).isEmpty() ? "Henüz destek bilgisi eklenmemiş." : Notice.support(a)));
         row(a, parent, "Hakkında").setOnClickListener(v -> info(a, "Kaplan Player",
                 "Sürüm: " + Updater.version(a) + "\nAndroid: " + android.os.Build.VERSION.RELEASE
                         + "\nCihaz: " + android.os.Build.MANUFACTURER + " " + android.os.Build.MODEL

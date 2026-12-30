@@ -101,6 +101,7 @@ public class MainActivity extends BaseActivity {
 
         if (savedInstanceState == null) {
             showPendingCrashReport();
+            Notice.check(this);
         }
 
         if (Ui.isTv(this)) {
